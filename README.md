@@ -127,6 +127,7 @@ curl "https://your-worker.workers.dev/?url=https://example.com&contentLengthRequ
   icon: string | null;
   description: string | null;
   thumbnail: string | null;
+  thumbnailStyle: 'summary' | 'summary_large_image' | null;
   sitename: string | null;
   player: {
     url: string | null;
@@ -150,6 +151,7 @@ curl "https://your-worker.workers.dev/?url=https://example.com&contentLengthRequ
   "icon": "https://www.youtube.com/s/desktop/014dbbed/img/favicon_32x32.png",
   "description": null,
   "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+  "thumbnailStyle": null,
   "sitename": "YouTube",
   "player": {
     "url": "https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed",

@@ -104,6 +104,7 @@ test('basic', async () => {
 		icon: null,
 		description: null,
 		thumbnail: null,
+		thumbnailStyle: null,
 		player: {
 			url: null,
 			width: null,
@@ -206,6 +207,18 @@ describe('TwitterCard', () => {
 
 		const summary = await summaly(host);
 		expect(summary.thumbnail).toBe('https://himasaku.net/himasaku.png');
+	});
+
+	test.each([
+		['missing', 'basic.html', null],
+		['summary', 'twitter-card-summary.html', 'summary'],
+		['summary_large_image', 'twitter-card-summary-large-image.html', 'summary_large_image'],
+		['unsupported', 'twitter-card-player.html', null],
+	])('thumbnailStyle: %s', async (_label, html, expected) => {
+		setupMockResponse(host + '/', getHtmlFixture(html));
+
+		const summary = await summaly(host);
+		expect(summary.thumbnailStyle).toBe(expected);
 	});
 
 	test('Player detection - PeerTube:video => video', async () => {
