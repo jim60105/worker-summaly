@@ -8,7 +8,7 @@
 /* dependencies below */
 
 import { expect, test, describe, beforeEach, afterEach } from 'vitest';
-import { summaly } from '@/index.js';
+import { summaly, summalyDefaultOptions } from '@/index.js';
 import { getHtmlFixture } from './fixtures/html.js';
 import { getOembedFixture } from './fixtures/oembed.js';
 
@@ -490,6 +490,19 @@ describe('UserAgent', () => {
 		await summaly(host, { userAgent: 'test-ua' });
 
 		expect(ua).toBe('test-ua');
+	});
+});
+
+describe('options', () => {
+	test('指定したオプションが以降の呼び出しに引き継がれないこと', async () => {
+		const html = getHtmlFixture('basic.html');
+		const defaults = { ...summalyDefaultOptions };
+
+		setupMockResponse(host + '/', html);
+
+		await expect(summaly(host, { contentLengthLimit: Buffer.byteLength(html) - 1, userAgent: 'test-ua' })).rejects.toThrow();
+		expect(summalyDefaultOptions).toEqual(defaults);
+		expect(await summaly(host)).toBeDefined();
 	});
 });
 

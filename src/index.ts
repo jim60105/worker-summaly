@@ -87,7 +87,10 @@ function getPluginName(plugin: SummalyPlugin): string {
  * Summarize an web page
  */
 export const summaly = async (url: string, options?: SummalyOptions): Promise<SummalyResult> => {
-	const opts = Object.assign(summalyDefaultOptions, options);
+	const opts: SummalyOptions = {
+		...summalyDefaultOptions,
+		...options,
+	};
 
 	const plugins = builtinPlugins.concat(opts.plugins || []);
 
