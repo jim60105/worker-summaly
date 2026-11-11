@@ -264,6 +264,7 @@ describe('oEmbed', () => {
 		'invalid/oembed-insecure.json',
 		'invalid/oembed-invalid-height.json',
 		'invalid/oembed-no-height.json',
+		'invalid/oembed-no-html.json',
 		'invalid/oembed-no-version.json',
 		'invalid/oembed-old.json',
 		'invalid/oembed-photo.json',
