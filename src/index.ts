@@ -7,6 +7,7 @@ import { SummalyResult } from '@/summary.js';
 import { SummalyPlugin as _SummalyPlugin } from '@/iplugin.js';
 import { general, type GeneralScrapingOptions } from '@/general.js';
 import { head } from '@/utils/fetch.js';
+import { sanitizeUrls } from '@/utils/sanitize-urls.js';
 import { plugins as builtinPlugins } from '@/plugins/index.js';
 
 export type SummalyPlugin = _SummalyPlugin;
@@ -206,7 +207,8 @@ export const summaly = async (url: string, options?: SummalyOptions): Promise<Su
 		sensitive: summary.sensitive,
 	});
 
-	return Object.assign(summary, {
+	return {
+		...sanitizeUrls(summary),
 		url: actualUrl,
-	});
+	};
 };

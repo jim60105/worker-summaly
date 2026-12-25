@@ -494,6 +494,43 @@ describe('UserAgent', () => {
 	});
 });
 
+describe('malformed pages', () => {
+	const summarizeHead = async (headContent: string, body = '') => {
+		setupMockResponse(host + '/', `<!doctype html><html><head><title>Page</title>${headContent}</head><body>${body}</body></html>`);
+		return await summaly(host);
+	};
+
+	test.each(['svg', 'math'])('ignores <title> inside <%s>', async (tag) => {
+		const summary = await summarizeHead('', `<${tag}><title>Icon</title></${tag}>`);
+		expect(summary.title).toBe('Page');
+	});
+
+	test('unresolvable og:image and icon do not fail the summary', async () => {
+		const summary = await summarizeHead('<meta property="og:image" content="http://"><link rel="icon" href="http://">');
+		expect(summary.title).toBe('Page');
+		expect(summary.thumbnail).toBeNull();
+		expect(summary.icon).toBeNull();
+	});
+
+	test('drops javascript: URLs', async () => {
+		const summary = await summarizeHead(`
+			<meta property="og:image" content="javascript:alert(1)">
+			<meta name="twitter:player" content="javascript:alert(2)">
+			<link rel="alternate" type="application/activity+json" href="javascript:alert(3)">
+		`);
+		expect(summary.thumbnail).toBeNull();
+		expect(summary.player.url).toBeNull();
+		expect(summary.activityPub).toBeNull();
+	});
+
+	test('keeps image data URLs for thumbnails only', async () => {
+		const dataUrl = 'data:image/png;base64,AAAA';
+		const summary = await summarizeHead(`<meta property="og:image" content="${dataUrl}"><meta property="og:video" content="${dataUrl}">`);
+		expect(summary.thumbnail).toBe(dataUrl);
+		expect(summary.player.url).toBeNull();
+	});
+});
+
 describe('options', () => {
 	test('指定したオプションが以降の呼び出しに引き継がれないこと', async () => {
 		const html = getHtmlFixture('basic.html');

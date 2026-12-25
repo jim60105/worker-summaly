@@ -3,6 +3,7 @@ import * as cheerio from 'cheerio';
 import type { default as Summary, Player } from '@/summary.js';
 import { clip } from '@/utils/clip.js';
 import { cleanupTitle } from '@/utils/cleanup-title.js';
+import { resolveUrl } from '@/utils/resolve-url.js';
 
 import { get, head, scraping } from '@/utils/fetch.js';
 
@@ -242,7 +243,8 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 		$('meta[property="og:title"]').attr('content') ||
 		$('meta[name="twitter:title"]').attr('content') ||
 		$('meta[property="twitter:title"]').attr('content') ||
-		$('title').text();
+		// A <title> inside <svg> or <math> is a tooltip, not the page title
+		$('title').not('svg title, math title').first().text();
 
 	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
 	if (title === undefined || title === null) {
@@ -263,7 +265,7 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 		$('link[rel="apple-touch-icon"]').attr('href') ||
 		$('link[rel="apple-touch-icon image_src"]').attr('href');
 
-	image = image ? (new URL(image, url.href)).href : null;
+	image = image ? resolveUrl(image, url.href) : null;
 
 	const thumbnailStyle =
 		twitterCard === 'summary_large_image' ? 'summary_large_image' :
@@ -329,9 +331,10 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 		$('meta[name=\'rating\']').attr('content')?.toUpperCase() === 'RTA-5042-1996-1400-1577-RTA';
 
 	const find = async (path: string) => {
-		const target = new URL(path, url.href);
+		const target = resolveUrl(path, url.href);
+		if (!target) return null;
 		try {
-			await head(target.href);
+			await head(target);
 			return target;
 		} catch (error) {
 			console.debug({
@@ -362,7 +365,7 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 
 	return {
 		title: title || null,
-		icon: icon?.href || null,
+		icon: icon || null,
 		description: description || null,
 		thumbnail: image || null,
 		thumbnailStyle,
