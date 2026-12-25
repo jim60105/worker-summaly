@@ -16,6 +16,7 @@ import * as misskey from './misskey.js';
 import * as plurk from './plurk.js';
 import * as spotify from './spotify.js';
 import * as weibo from './weibo.js';
+import * as facebook from './facebook.js';
 import * as instagram from './instagram.js';
 import * as pchome from './pchome.js';
 import * as tiktok from './tiktok.js';
@@ -29,7 +30,6 @@ import { SummalyPlugin } from '@/iplugin.js';
 
 export const plugins: SummalyPlugin[] = [
 	misskey,
-	activitypub,
 	amazon,
 	bahamut,
 	booth,
@@ -46,6 +46,7 @@ export const plugins: SummalyPlugin[] = [
 	plurk,
 	spotify,
 	weibo,
+	facebook,
 	instagram,
 	pchome,
 	tiktok,
@@ -55,4 +56,6 @@ export const plugins: SummalyPlugin[] = [
 	wikipedia,
 	youtube,
 	branchIoDeeplinks,
+	// Matches paths on any host, so it must come after the plugins for specific sites
+	activitypub,
 ];

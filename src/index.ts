@@ -117,10 +117,20 @@ export const summaly = async (url: string, options?: SummalyOptions): Promise<Su
 		}
 	}
 
-	const _url = new URL(actualUrl);
+	let _url = new URL(actualUrl);
 
 	// Find matching plugin
-	const match = plugins.filter(plugin => plugin.test(_url))[0];
+	let match = plugins.find(plugin => plugin.test(_url));
+
+	if (!match && actualUrl !== url) {
+		// The redirect may lead to a login page, which says nothing about the requested page
+		const originalUrl = new URL(url);
+		match = plugins.find(plugin => plugin.test(originalUrl));
+		if (match) {
+			_url = originalUrl;
+			actualUrl = url;
+		}
+	}
 
 	// Get summary
 	const scrapingOptions: GeneralScrapingOptions = {
