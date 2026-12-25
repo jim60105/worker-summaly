@@ -1,136 +1,115 @@
-// Reusable TextDecoder for ASCII parsing (module-level constant)
-const asciiDecoder = new TextDecoder('ascii', { fatal: false, ignoreBOM: true });
+// Bytes to scan for <meta charset>
+const META_PRESCAN_BYTES = 8 * 1024;
 
-// Cache for TextDecoder instances to improve performance
-const decoderCache = new Map<string, TextDecoder>();
+const headerCharset = /charset\s*=\s*["']?([\w-]+)/i;
+const metaTag = /<meta\b[^>]*>/gi;
+const metaCharset = /\scharset\s*=\s*["']?\s*([\w-]+)/i;
+const metaContentType = /\shttp-equiv\s*=\s*["']?\s*content-type\b/i;
+const comment = /<!--[\s\S]*?(?:-->|$)/g;
 
-// Encoding alias mappings (extracted as constants for maintainability)
-const JAPANESE_ENCODING_ALIASES = ['shift-jis', 'windows-31j', 'x-sjis', 'cp932'];
-const CHINESE_ENCODING_ALIASES = ['gb2312', 'gbk'];
+// Labels that the Workers runtime may not know
+const ENCODING_ALIASES: Record<string, string> = {
+	'shift-jis': 'shift_jis',
+	'windows-31j': 'shift_jis',
+	'x-sjis': 'shift_jis',
+	'cp932': 'shift_jis',
+	'gb2312': 'gbk',
+};
 
-/**
- * Get or create a cached TextDecoder for the specified encoding
- * @param encoding Encoding name
- * @returns TextDecoder instance
- */
-function getDecoder(encoding: string): TextDecoder {
-	let decoder = decoderCache.get(encoding);
-	if (!decoder) {
-		decoder = new TextDecoder(encoding, { fatal: false, ignoreBOM: true });
-		decoderCache.set(encoding, decoder);
-	}
-	return decoder;
-}
-
-const regCharset = /charset\s*=\s*["']?([\w-]+)/i;
+// Every byte maps to one character, so ASCII markup stays readable whatever the real encoding is
+const latin1Decoder = new TextDecoder('latin1');
+const utf8Decoder = new TextDecoder('utf-8');
+const strictUtf8Decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
 
 /**
- * Detect HTML encoding from meta tags
- * @param body Body in Uint8Array
- * @returns encoding name compatible with TextDecoder
+ * Get the canonical name of an encoding label
+ * @returns Encoding name, or null if unsupported
  */
-export function detectEncoding(body: Uint8Array): string {
-	// Check first 4KB for meta charset tag (performance optimization)
-	const sampleSize = Math.min(body.length, 4096);
-	const sample = body.slice(0, sampleSize);
-
-	// Use ASCII decoding to find charset in HTML meta tags
-	// This is reliable since charset declarations are always ASCII-compatible
-	const asciiText = asciiDecoder.decode(sample);
-
-	const matchMeta = asciiText.match(regCharset);
-	if (matchMeta) {
-		const candidate = matchMeta[1];
-		const encoding = toEncoding(candidate);
-		if (encoding != null) {
-			console.debug({
-				event: 'encoding_detected',
-				detectedCharset: candidate,
-				normalizedEncoding: encoding,
-			});
-			return encoding;
-		} else {
-			console.warn({
-				event: 'encoding_unsupported',
-				detectedCharset: candidate,
-				fallback: 'utf-8',
-			});
-		}
-	}
-
-	// Default to UTF-8
-	return 'utf-8';
-}
-
-/**
- * Convert body to UTF-8 string using the specified encoding
- * @param body Body in Uint8Array
- * @param encoding Source encoding name
- * @returns Decoded UTF-8 string
- */
-export function toUtf8(body: Uint8Array, encoding: string): string {
-	const normalizedEncoding = normalizeEncoding(encoding);
-
+function toEncoding(label: string): string | null {
+	const lower = label.toLowerCase();
 	try {
-		const decoder = getDecoder(normalizedEncoding);
-		return decoder.decode(body);
-	} catch (error) {
-		// Fallback to UTF-8 if encoding is not supported
+		return new TextDecoder(ENCODING_ALIASES[lower] || lower).encoding.toLowerCase();
+	} catch {
 		console.warn({
-			event: 'encoding_decode_fallback',
-			originalEncoding: encoding,
-			normalizedEncoding,
-			error: error instanceof Error ? error.message : String(error),
-			fallback: 'utf-8',
-		});
-		const decoder = getDecoder('utf-8');
-		return decoder.decode(body);
-	}
-}
-
-/**
- * Normalize encoding name to TextDecoder-compatible format
- * @param encoding Original encoding name
- * @returns Normalized encoding name
- */
-function normalizeEncoding(encoding: string): string {
-	const lower = encoding.toLowerCase();
-
-	// Handle Japanese encoding aliases
-	// TextDecoder supports 'shift-jis' but not 'cp932', 'windows-31j', etc.
-	if (JAPANESE_ENCODING_ALIASES.includes(lower)) {
-		return 'shift-jis';
-	}
-
-	// Handle Chinese encoding aliases
-	// 'gb2312' is an alias for 'gbk' in TextDecoder
-	if (CHINESE_ENCODING_ALIASES.includes(lower)) {
-		return 'gbk';
-	}
-
-	// Return as-is for other encodings
-	return encoding;
-}
-
-/**
- * Validate and normalize encoding candidate from HTML
- * @param candidate Encoding name from HTML meta tag
- * @returns Normalized encoding name or null if unsupported
- */
-function toEncoding(candidate: string): string | null {
-	const normalized = normalizeEncoding(candidate);
-
-	try {
-		// Validate by attempting to get decoder (uses cache if available)
-		getDecoder(normalized);
-		return normalized;
-	} catch (error) {
-		console.debug({
-			event: 'encoding_validation_failed',
-			candidate,
-			normalized,
-			error: error instanceof Error ? error.message : String(error),
+			event: 'encoding_unsupported',
+			detectedCharset: label,
 		});
 		return null;
 	}
+}
+
+function fromBom(body: Uint8Array): string | null {
+	if (body[0] === 0xef && body[1] === 0xbb && body[2] === 0xbf) return 'utf-8';
+	if (body[0] === 0xff && body[1] === 0xfe) return 'utf-16le';
+	if (body[0] === 0xfe && body[1] === 0xff) return 'utf-16be';
+	return null;
+}
+
+function fromContentType(contentType: string | null | undefined): string | null {
+	const label = contentType?.match(headerCharset)?.[1];
+	return label ? toEncoding(label) : null;
+}
+
+function fromMeta(body: Uint8Array): string | null {
+	const head = latin1Decoder.decode(body.subarray(0, META_PRESCAN_BYTES)).replace(comment, '');
+
+	for (const [tag] of head.matchAll(metaTag)) {
+		// Quoted values are blanked so that `charset=` inside e.g. a description is not taken for the attribute
+		const unquoted = tag.replace(/=\s*("[^"]*"|'[^']*')/g, (_, value: string) => (/\s|=/.test(value) ? '=""' : `=${value}`));
+		const label =
+			unquoted.match(metaCharset)?.[1] ||
+			(metaContentType.test(tag) ? tag.match(headerCharset)?.[1] : null);
+		const encoding = label ? toEncoding(label) : null;
+		if (!encoding) continue;
+
+		// A document whose meta is readable as ASCII cannot be UTF-16 (HTML spec)
+		return encoding.startsWith('utf-16') ? 'utf-8' : encoding;
+	}
+
+	return null;
+}
+
+function decodeStrictUtf8(body: Uint8Array): string | null {
+	try {
+		return strictUtf8Decoder.decode(body);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Decode an HTML body, using the first clue that fits:
+ * BOM, content-type charset, `<meta charset>`, then UTF-8.
+ *
+ * Two declarations that servers often get wrong are not trusted blindly:
+ * UTF-8 is used only if the body is valid UTF-8, and windows-1252 (ISO-8859-1)
+ * in the content-type comes after the clues of the page itself.
+ */
+export function decodeHtml(body: Uint8Array, contentType?: string | null): { text: string; encoding: string } {
+	const bom = fromBom(body);
+	if (bom) {
+		return { text: new TextDecoder(bom).decode(body), encoding: bom };
+	}
+
+	const header = fromContentType(contentType);
+	const isLatin1Header = header === 'windows-1252' || header === 'iso-8859-1';
+
+	if (header && header !== 'utf-8' && !isLatin1Header) {
+		return { text: new TextDecoder(header).decode(body), encoding: header };
+	}
+
+	const meta = fromMeta(body);
+
+	// A UTF-8 header wins over the meta, as long as the body agrees
+	if (header === 'utf-8' || !meta || meta === 'utf-8') {
+		const text = decodeStrictUtf8(body);
+		if (text !== null) return { text, encoding: 'utf-8' };
+	}
+
+	const fallback = (meta !== 'utf-8' && meta) || (isLatin1Header && header);
+	if (fallback) {
+		return { text: new TextDecoder(fallback).decode(body), encoding: fallback };
+	}
+
+	return { text: utf8Decoder.decode(body), encoding: 'utf-8' };
 }

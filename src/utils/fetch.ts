@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import type { GeneralScrapingOptions } from '@/general.js';
 import { StatusError } from '@/utils/status-error.js';
-import { detectEncoding, toUtf8 } from '@/utils/encoding.js';
+import { decodeHtml } from '@/utils/encoding.js';
 
 // Constants - hardcoded version instead of reading from package.json
 export const DEFAULT_RESPONSE_TIMEOUT = 20 * 1000;
@@ -186,8 +186,7 @@ export async function scraping(url: string, opts?: GeneralScrapingOptions) {
 		throw new Error(`maxSize exceeded (${rawBody.length} > ${maxSize}) on response`);
 	}
 
-	const encoding = detectEncoding(rawBody);
-	const body = toUtf8(rawBody, encoding);
+	const { text: body, encoding } = decodeHtml(rawBody, response.headers.get('content-type'));
 	const $ = cheerio.load(body);
 
 	console.debug({
