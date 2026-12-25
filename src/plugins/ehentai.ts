@@ -1,5 +1,6 @@
 import type Summary from '@/summary.js';
 import { clip } from '@/utils/clip.js';
+import { formatGalleryTags } from '@/utils/gallery-tags.js';
 
 export const name = 'ehentai';
 
@@ -19,22 +20,6 @@ interface EHentaiApiResponse {
 	}>;
 }
 
-// Tag namespace translation map
-const TAG_NAMESPACE_MAP: Record<string, string> = {
-	'artist': '繪師',
-	'character': '角色',
-	'cosplayer': 'coser',
-	'female': '女性',
-	'group': '社團',
-	'language': '語言',
-	'male': '男性',
-	'mixed': '混合',
-	'other': '其他',
-	'parody': '原作',
-	'reclass': '重新分類',
-	'temp': '臨時',
-};
-
 export function test(url: URL): boolean {
 	if (url.hostname !== 'e-hentai.org' && url.hostname !== 'exhentai.org') {
 		return false;
@@ -43,27 +28,12 @@ export function test(url: URL): boolean {
 }
 
 function buildSummary(metadata: EHentaiApiResponse['gmetadata'][0]): Summary {
-	// Process tags and group by namespace
-	const tagMap = new Map<string, string[]>();
-
-	for (const tag of metadata.tags) {
-		const [namespace, tagName] = tag.includes(':')
-			? tag.split(':')
-			: ['misc', tag];
-
-		if (!tagMap.has(namespace)) {
-			tagMap.set(namespace, []);
-		}
-		// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-		tagMap.get(namespace)!.push(tagName);
-	}
-
-	// Format tag descriptions
-	const tagDescriptions: string[] = [];
-	for (const [namespace, tags] of tagMap) {
-		const translatedNamespace = TAG_NAMESPACE_MAP[namespace] || namespace;
-		tagDescriptions.push(`${translatedNamespace}: ${tags.join(', ')}`);
-	}
+	const tags = metadata.tags.map(tag => {
+		const separator = tag.indexOf(':');
+		return separator === -1
+			? { namespace: 'misc', name: tag }
+			: { namespace: tag.slice(0, separator), name: tag.slice(separator + 1) };
+	});
 
 	// Combine description
 	const description = [
@@ -71,7 +41,7 @@ function buildSummary(metadata: EHentaiApiResponse['gmetadata'][0]): Summary {
 		`評分: ${metadata.rating}`,
 		`上傳者: ${metadata.uploader}`,
 		'',
-		...tagDescriptions,
+		...formatGalleryTags(tags),
 	].join('\n');
 
 	return {

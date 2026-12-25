@@ -3,6 +3,7 @@ import * as amazon from './amazon.js';
 import * as bahamut from './bahamut.js';
 import * as booth from './booth.js';
 import * as steam from './steam.js';
+import * as steamWorkshop from './steam-workshop.js';
 import * as ptt from './ptt.js';
 import * as bilibili from './bilibili.js';
 import * as bluesky from './bluesky.js';
@@ -10,6 +11,7 @@ import * as dlsite from './dlsite.js';
 import * as ehentai from './ehentai.js';
 import * as iwara from './iwara.js';
 import * as komiflo from './komiflo.js';
+import * as nhentai from './nhentai.js';
 import * as nijie from './nijie.js';
 import * as threads from './threads.js';
 import * as misskey from './misskey.js';
@@ -34,6 +36,7 @@ export const plugins: SummalyPlugin[] = [
 	bahamut,
 	booth,
 	steam,
+	steamWorkshop,
 	ptt,
 	bilibili,
 	bluesky,
@@ -41,6 +44,7 @@ export const plugins: SummalyPlugin[] = [
 	ehentai,
 	iwara,
 	komiflo,
+	nhentai,
 	nijie,
 	threads,
 	plurk,
