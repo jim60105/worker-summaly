@@ -110,6 +110,7 @@ function buildSummary(note: MisskeyNoteResponse, url: URL): Summary {
 		icon: note.user.avatarUrl || `https://${domain}/favicon.ico`,
 		description: note.text ? clip(note.text, 300) : null,
 		thumbnail: imageFile?.url || null,
+		thumbnailStyle: null,
 		sitename: domain,
 		sensitive: !!note.cw,
 		player: { url: null, width: null, height: null, allow: [] },

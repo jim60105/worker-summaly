@@ -80,6 +80,7 @@ describe('YouTube Plugin (oEmbed)', () => {
 		expect(result).not.toBeNull();
 		expect(result?.title).toBe('Rick Astley - Never Gonna Give You Up');
 		expect(result?.thumbnail).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+		expect(result?.thumbnailStyle).toBe('summary_large_image');
 		expect(result?.sitename).toBe('YouTube');
 		expect(result?.player.url).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed');
 		expect(result?.player.width).toBe(200);

@@ -44,6 +44,7 @@ export async function summarize(url: URL): Promise<summary | null> {
 			icon: 'https://wikipedia.org/static/favicon/wikipedia.ico',
 			description: clip(info.extract, 300),
 			thumbnail: `https://wikipedia.org/static/images/project-logos/${lang}wiki.png`,
+			thumbnailStyle: 'summary',
 			player: {
 				url: null,
 				width: null,

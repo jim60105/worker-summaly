@@ -151,7 +151,7 @@ curl "https://your-worker.workers.dev/?url=https://example.com&contentLengthRequ
   "icon": "https://www.youtube.com/s/desktop/014dbbed/img/favicon_32x32.png",
   "description": null,
   "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-  "thumbnailStyle": null,
+  "thumbnailStyle": "summary_large_image",
   "sitename": "YouTube",
   "player": {
     "url": "https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed",

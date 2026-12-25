@@ -176,6 +176,7 @@ function buildSummary(
 		icon: 'https://24h.pchome.com.tw/favicon.ico',
 		description: description ? clip(description, 300) : null,
 		thumbnail: basic.imageUrl || null,
+		thumbnailStyle: null,
 		sitename: 'PChome 24h',
 		player: { url: null, width: null, height: null, allow: [] },
 		sensitive: false,

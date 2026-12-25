@@ -138,6 +138,7 @@ function buildSummary(data: BoothApiResponse): Summary {
 		icon: 'https://booth.pm/static-images/pwa/icon-192.png',
 		description: clip(fullDescription, 300),
 		thumbnail,
+		thumbnailStyle: null,
 		sitename: 'BOOTH',
 		sensitive: data.is_adult,
 		player: { url: null, width: null, height: null, allow: [] },

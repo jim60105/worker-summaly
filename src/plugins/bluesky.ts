@@ -209,6 +209,7 @@ function buildSummary(data: PostData, handle: string): Summary {
 		icon: data.authorAvatar ?? 'https://bsky.app/static/favicon-32x32.png',
 		description: data.text ? clip(data.text, 300) : null,
 		thumbnail: data.thumbnail,
+		thumbnailStyle: null,
 		sitename: 'Bluesky',
 		sensitive: data.sensitive,
 		player: { url: null, width: null, height: null, allow: [] },

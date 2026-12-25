@@ -76,6 +76,7 @@ export async function summarize(url: URL): Promise<Summary | null> {
 			icon: 'https://www.youtube.com/s/desktop/014dbbed/img/favicon_32x32.png',
 			description: null, // oEmbed doesn't provide description
 			thumbnail: data.thumbnail_url || null,
+			thumbnailStyle: 'summary_large_image',
 			sitename: data.provider_name || 'YouTube',
 			player: {
 				url: iframeSrc,

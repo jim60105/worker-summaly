@@ -267,6 +267,7 @@ interface SummalyResult {
   icon: string | null;
   description: string | null;
   thumbnail: string | null;
+  thumbnailStyle: 'summary' | 'summary_large_image' | null;
   sitename: string | null;
   player: Player;
   sensitive: boolean;

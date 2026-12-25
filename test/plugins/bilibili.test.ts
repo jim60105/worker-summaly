@@ -71,6 +71,7 @@ describe('Bilibili Plugin', () => {
 		expect(result?.icon).toBe('https://example.com/uploader-avatar.jpg');
 		expect(result?.description).toBe('This is a test video description');
 		expect(result?.thumbnail).toBe('https://example.com/thumbnail.jpg');
+		expect(result?.thumbnailStyle).toBe('summary_large_image');
 		expect(result?.sitename).toBe('Bilibili');
 		expect(result?.player.url).toBe('https://player.bilibili.com/player.html?bvid=BV1NurGYDELE&autoplay=0');
 		expect(result?.player.width).toBe(1920);
@@ -162,6 +163,7 @@ describe('Bilibili Plugin', () => {
 		expect(result?.icon).toBe('https://example.com/avatar.jpg');
 		expect(result?.description).toBe('This is a test dynamic with an image');
 		expect(result?.thumbnail).toBe('https://example.com/image1.jpg');
+		expect(result?.thumbnailStyle).toBe('summary_large_image');
 		expect(result?.sitename).toBe('Bilibili');
 		expect(result?.activityPub).toBeNull();
 		expect(result?.fediverseCreator).toBeNull();

@@ -56,6 +56,7 @@ export async function summarize(url: URL): Promise<Summary | null> {
 			icon: 'https://open.spotifycdn.com/cdn/images/favicon32.b64ecc03.png',
 			description: null, // oEmbed doesn't provide description
 			thumbnail: data.thumbnail_url || null,
+			thumbnailStyle: null,
 			sitename: data.provider_name || 'Spotify',
 			player: {
 				url: iframeSrc,
