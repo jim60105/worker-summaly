@@ -85,7 +85,7 @@ describe('Pixiv Plugin', () => {
 		expect(result?.description).toContain('作者: test_artist');
 		expect(result?.description).toContain('收藏: 1500');
 		expect(result?.description).toContain('標籤: 風景, オリジナル, イラスト, 美麗, 自然');
-		expect(result?.thumbnail).toBe('https://pximg.cocomi.eu.org/img-master/img/2024/01/01/12/00/00/12345_p0_master1200.jpg');
+		expect(result?.thumbnail).toBe('https://i.pixiv.re/img-master/img/2024/01/01/12/00/00/12345_p0_master1200.jpg');
 		expect(result?.thumbnailStyle).toBe('summary_large_image');
 		expect(result?.sitename).toBe('Pixiv');
 		expect(result?.player.url).toBeNull();
@@ -123,7 +123,7 @@ describe('Pixiv Plugin', () => {
 
 		expect(result).not.toBeNull();
 		expect(result?.title).toBe('Sunset Landscape');
-		expect(result?.thumbnail).toBe('https://pximg.cocomi.eu.org/img-master/img/2024/02/01/18/30/00/67890_p0_master1200.jpg');
+		expect(result?.thumbnail).toBe('https://i.pixiv.re/img-master/img/2024/02/01/18/30/00/67890_p0_master1200.jpg');
 	});
 
 	test('Ajax API response - HTML tags removed from description', async () => {
@@ -224,7 +224,7 @@ describe('Pixiv Plugin', () => {
 		const result = await summarize(new URL('https://www.pixiv.net/artworks/33333'));
 
 		expect(result).not.toBeNull();
-		expect(result?.thumbnail).toBe('https://pximg.cocomi.eu.org/img-master/img/2024/05/01/10/00/00/33333_p0_master1200.jpg');
+		expect(result?.thumbnail).toBe('https://i.pixiv.re/img-master/img/2024/05/01/10/00/00/33333_p0_master1200.jpg');
 	});
 
 	test('Ajax API response - no thumbnail available', async () => {
