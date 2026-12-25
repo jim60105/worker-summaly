@@ -11,6 +11,9 @@ export const DEFAULT_MAX_RESPONSE_SIZE = 10 * 1024 * 1024;
 // https://github.com/yt-dlp/yt-dlp/blob/27afb31edc492cb079f9bce9773498d08e568ff3/yt_dlp/extractor/youtube/_base.py#L290
 export const DEFAULT_BOT_UA = 'Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)';
 
+// Some preview services only answer known link preview crawlers and redirect everyone else to the original site
+export const PREVIEW_CRAWLER_UA = 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)';
+
 export type FetchOptions = {
 	url: string;
 	method: 'GET' | 'POST' | 'HEAD';

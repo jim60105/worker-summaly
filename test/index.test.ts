@@ -8,6 +8,9 @@
 /* dependencies below */
 
 import { expect, test, describe, beforeEach, afterEach } from 'vitest';
+import { general } from '@/general.js';
+import { plugins } from '@/plugins/index.js';
+import type Summary from '@/summary.js';
 import { summaly, summalyDefaultOptions } from '@/index.js';
 import worker, { type Env } from '@/worker.js';
 import { DEFAULT_BOT_UA } from '@/utils/fetch.js';
@@ -514,6 +517,41 @@ describe('related requests', () => {
 			[`HEAD ${host}/favicon.ico`]: 'test-ua',
 			[`GET ${host}/oembed.json`]: 'test-ua',
 		});
+	});
+});
+
+describe('redirects', () => {
+	const summarizeRedirect = async (finalUrl: string) => {
+		const requested: string[] = [];
+		global.fetch = (async (url: string, init: RequestInit) => {
+			if (init.method === 'GET') requested.push(url);
+			const response = new Response(init.method === 'HEAD' ? null : '<title>Page</title>', { headers: { 'content-type': 'text/html' } });
+			Object.defineProperty(response, 'url', { value: init.method === 'HEAD' ? finalUrl : url });
+			return response;
+		}) as typeof fetch;
+
+		const customPlugins = [{
+			test: (url: URL) => url.pathname.startsWith('/article/'),
+			summarize: async (url: URL) => ({ ...await general(url), title: 'From plugin' }) as Summary,
+		}];
+		return { summary: await summaly(host + '/article/1', { plugins: customPlugins }), requested };
+	};
+
+	test('a plugin still gets the original URL when the redirect leads to a page it does not know', async () => {
+		const { summary, requested } = await summarizeRedirect(host + '/login');
+		expect(summary.title).toBe('From plugin');
+		expect(summary.url).toBe(host + '/article/1');
+		expect(requested).toEqual([host + '/article/1']);
+	});
+
+	test('site-specific plugins come before the ActivityPub plugin, which matches any host', () => {
+		const url = new URL('https://www.instagram.com/p/ABC123/2');
+		expect(plugins.find(plugin => plugin.test(url))?.name).toBe('instagram');
+	});
+
+	test('a plugin gets the redirected URL when it knows it', async () => {
+		const { summary } = await summarizeRedirect(host + '/article/2');
+		expect(summary.url).toBe(host + '/article/2');
 	});
 });
 

@@ -9,7 +9,7 @@ export function test(url: URL): boolean {
 
 	// Standard format
 	if (hostname === 'www.tiktok.com' || hostname === 'tiktok.com') {
-		return /^\/@[\w.-]+\/video\/\d+/.test(url.pathname);
+		return /^\/@[\w.-]+\/(video|photo)\/\d+/.test(url.pathname);
 	}
 
 	// Short link format

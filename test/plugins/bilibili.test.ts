@@ -17,12 +17,14 @@ describe('Bilibili Plugin', () => {
 		const { test } = await import('@/plugins/bilibili.js');
 		expect(test(new URL('https://www.bilibili.com/opus/123456789'))).toBe(true);
 		expect(test(new URL('https://bilibili.com/opus/987654321'))).toBe(true);
+		expect(test(new URL('https://m.bilibili.com/opus/987654321/'))).toBe(true);
 	});
 
 	test('URL matching - video page should match (BV format)', async () => {
 		const { test } = await import('@/plugins/bilibili.js');
 		expect(test(new URL('https://www.bilibili.com/video/BV1234567890'))).toBe(true);
 		expect(test(new URL('https://bilibili.com/video/BV1abc123456'))).toBe(true);
+		expect(test(new URL('https://m.bilibili.com/video/BV1abc123456'))).toBe(true);
 	});
 
 	test('URL matching - video page should match (av format)', async () => {

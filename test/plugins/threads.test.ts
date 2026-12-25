@@ -4,88 +4,96 @@
 
 import { describe, test, expect } from 'vitest';
 import {
+	mockResponses,
 	useMockFetch,
 	setupMockResponse,
 	setupMockStatusResponse,
 } from '../utils/test-utils.js';
+import { test as testUrl, summarize } from '@/plugins/threads.js';
 
 // Enable mock fetch for all tests
 useMockFetch();
 
-describe('Threads Plugin', () => {
-	test('URL matching - Threads post URLs', async () => {
-		const { test: testUrl } = await import('@/plugins/threads.js');
-		expect(testUrl(new URL('https://www.threads.com/@username/post/ABC123xyz'))).toBe(true);
-		expect(testUrl(new URL('https://threads.com/@user123/post/DEF456'))).toBe(true);
-	});
+const POST = '@natgeo/post/DbTBdl3kz2g';
 
-	test('URL matching - non-post URL should not match', async () => {
-		const { test: testUrl } = await import('@/plugins/threads.js');
-		expect(testUrl(new URL('https://www.threads.com/@username'))).toBe(false);
-		expect(testUrl(new URL('https://www.threads.com/'))).toBe(false);
-		expect(testUrl(new URL('https://example.com/@user/post/ABC123'))).toBe(false);
-	});
-
-	test('正確匹配 Threads 貼文 URL', async () => {
-		const { summarize } = await import('@/plugins/threads.js');
-		const url = 'https://www.threads.com/@username/post/ABC123xyz';
-
-		// Mock fixthreads response with complete HTML
-		const htmlContent = `<!DOCTYPE html>
+const page = (title: string) => `<!DOCTYPE html>
 <html>
 <head>
-	<title>Test Thread</title>
-	<meta property="og:title" content="Test Thread Post">
-	<meta property="og:description" content="This is a test thread">
-	<link rel="icon" href="https://fixthreads.net/favicon.ico">
+	<meta property="og:site_name" content="Someone else">
+	<meta property="og:title" content="${title}">
+	<meta property="og:description" content="Post text">
+	<meta property="og:image" content="https://scontent.cdninstagram.com/image.jpg">
 </head>
 <body></body>
 </html>`;
-		setupMockResponse('https://fixthreads.net/@username/post/ABC123xyz', htmlContent);
 
-		// Mock favicon check
-		setupMockStatusResponse('https://fixthreads.net/favicon.ico', 200);
+/** Answer a request as if it had been redirected */
+function setupMockRedirect(from: string, to: string, body: string) {
+	setupMockResponse(from, body);
+	const response = mockResponses.get(from) as Response;
+	const clone = response.clone.bind(response);
+	response.clone = () => Object.defineProperty(clone(), 'url', { value: to });
+}
 
-		const result = await summarize(new URL(url));
-
-		expect(result).not.toBeNull();
-		expect(result?.title).toBe('Test Thread Post');
-		expect(result?.sitename).toBe('Threads');
-		expect(result?.description).toBe('This is a test thread');
+describe('Threads Plugin', () => {
+	test.each([
+		'https://www.threads.com/@username/post/ABC123xyz',
+		'https://threads.com/@user.name_1/post/D-F_456/',
+		'https://www.threads.com/@username/post/ABC123xyz/some-title',
+		'https://www.threads.net/@username/post/ABC123xyz',
+		'https://threads.net/t/ABC123xyz/',
+		'https://www.threads.com/share/ABC123xyz',
+	])('should match %s', (url) => {
+		expect(testUrl(new URL(url))).toBe(true);
 	});
 
-	test('支援不帶 www 的 URL', async () => {
-		const { summarize } = await import('@/plugins/threads.js');
-		const url = 'https://threads.com/@user123/post/DEF456';
+	test.each([
+		'https://www.threads.com/@username',
+		'https://www.threads.com/',
+		'https://www.threads.com/?error=invalid_post',
+		'https://example.com/@user/post/ABC123',
+	])('should not match %s', (url) => {
+		expect(testUrl(new URL(url))).toBe(false);
+	});
 
-		setupMockResponse('https://fixthreads.net/@user123/post/DEF456', `<!DOCTYPE html>
-<html>
-<head>
-	<title>Another Thread</title>
-	<meta property="og:title" content="Thread without WWW">
-	<link rel="icon" href="https://fixthreads.net/favicon.ico">
-</head>
-<body></body>
-</html>`);
+	test('should read the official page', async () => {
+		setupMockResponse(`https://www.threads.com/${POST}`, page('National Geographic (@natgeo) on Threads'));
+		setupMockStatusResponse('https://www.threads.com/favicon.ico', 200);
 
-		// Mock favicon check
-		setupMockStatusResponse('https://fixthreads.net/favicon.ico', 200);
+		const result = await summarize(new URL(`https://threads.net/${POST}?xmt=tracking`));
 
-		const result = await summarize(new URL(url));
-
-		expect(result).not.toBeNull();
-		expect(result?.title).toBe('Thread without WWW');
+		expect(result?.title).toBe('National Geographic (@natgeo) on Threads');
+		expect(result?.description).toBe('Post text');
+		expect(result?.thumbnail).toBe('https://scontent.cdninstagram.com/image.jpg');
 		expect(result?.sitename).toBe('Threads');
 	});
 
-	test('fixthreads 失敗時應該回傳 null', async () => {
-		const { summarize } = await import('@/plugins/threads.js');
-		const url = 'https://www.threads.com/@invalid/post/INVALID';
+	test('should use the preview site when the official page fails', async () => {
+		setupMockStatusResponse(`https://www.threads.com/${POST}`, 429);
+		setupMockResponse(`https://fixthreads.seria.moe/${POST}`, page('@natgeo on Threads'));
+		setupMockStatusResponse('https://fixthreads.seria.moe/favicon.ico', 404);
 
-		// Mock fixthreads failure
-		setupMockStatusResponse('https://fixthreads.net/@invalid/post/INVALID', 404);
+		const result = await summarize(new URL(`https://www.threads.com/${POST}`));
 
-		const result = await summarize(new URL(url));
-		expect(result).toBe(null);
+		expect(result?.title).toBe('@natgeo on Threads');
+		expect(result?.sitename).toBe('Threads');
+	});
+
+	test('should use the preview site when Threads asks to log in', async () => {
+		setupMockRedirect(`https://www.threads.com/${POST}`, 'https://www.threads.com/login', page('Threads • Log in'));
+		setupMockResponse(`https://fixthreads.seria.moe/${POST}`, page('@natgeo on Threads'));
+		setupMockStatusResponse('https://fixthreads.seria.moe/favicon.ico', 404);
+
+		const result = await summarize(new URL(`https://www.threads.com/${POST}`));
+
+		expect(result?.title).toBe('@natgeo on Threads');
+	});
+
+	test('should return null when both redirect to the login page', async () => {
+		const login = 'https://www.threads.com/?error=invalid_post';
+		setupMockRedirect(`https://www.threads.com/${POST}`, login, page('Threads • Log in'));
+		setupMockRedirect(`https://fixthreads.seria.moe/${POST}`, login, page('Threads • Log in'));
+
+		expect(await summarize(new URL(`https://www.threads.com/${POST}`))).toBeNull();
 	});
 });

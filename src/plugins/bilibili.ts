@@ -78,13 +78,13 @@ type VideoId =
 	| { type: 'av'; id: number };
 
 export function test(url: URL): boolean {
-	if (url.hostname !== 'www.bilibili.com' && url.hostname !== 'bilibili.com') {
+	if (!['www.bilibili.com', 'bilibili.com', 'm.bilibili.com'].includes(url.hostname)) {
 		return false;
 	}
 	// Match video pages: /video/BV*, /video/av*
 	// Match dynamic pages: /opus/{dynamic_id}
 	return /^\/video\/(BV[A-Za-z0-9]+|av\d+)/i.test(url.pathname) ||
-		/^\/opus\/\d+$/.test(url.pathname);
+		/^\/opus\/\d+\/?$/.test(url.pathname);
 }
 
 export async function summarize(url: URL): Promise<Summary | null> {
@@ -95,7 +95,7 @@ export async function summarize(url: URL): Promise<Summary | null> {
 	}
 
 	// Try dynamic (opus) URL
-	const dynamicMatch = url.pathname.match(/^\/opus\/(\d+)$/);
+	const dynamicMatch = url.pathname.match(/^\/opus\/(\d+)\/?$/);
 	if (dynamicMatch) {
 		return summarizeDynamic(dynamicMatch[1]);
 	}

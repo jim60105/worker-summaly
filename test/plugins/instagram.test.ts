@@ -40,50 +40,61 @@ describe('Instagram Plugin', () => {
 		});
 	});
 
+	test.each([
+		'https://www.instagram.com/reels/XYZ789/',
+		'https://www.instagram.com/p/ABC123/2/',
+		'https://www.instagram.com/stories/user.name/123456789/',
+	])('should match %s', async (url) => {
+		const { test: testUrl } = await import('@/plugins/instagram.js');
+		expect(testUrl(new URL(url))).toBe(true);
+	});
+
 	describe('Summarize behavior', () => {
-		test('should force sitename to Instagram', async () => {
-			const { summarize } = await import('@/plugins/instagram.js');
-			const html = `<!DOCTYPE html>
+		const page = (title: string) => `<!DOCTYPE html>
 <html>
 <head>
-	<meta property="og:title" content="Instagram Post">
+	<meta property="og:title" content="${title}">
 	<meta property="og:site_name" content="Not Instagram">
+	<link rel="alternate" type="application/activity+json" href="https://oginstagram.com/p/ABC123">
 </head>
 <body></body>
 </html>`;
-			setupMockResponse('https://www.instagram.com/p/ABC123/', html);
+
+		test('should read the post from the preview site', async () => {
+			const { summarize } = await import('@/plugins/instagram.js');
+			setupMockResponse('https://oginstagram.com/p/ABC123/', page('Someone (@someone)'));
+			setupMockStatusResponse('https://oginstagram.com/favicon.ico', 404);
+
+			const result = await summarize(new URL('https://www.instagram.com/p/ABC123/?igsh=tracking'));
+
+			expect(result?.title).toBe('Someone (@someone)');
+			expect(result?.sitename).toBe('Instagram');
+			expect(result?.icon).toBe('https://www.instagram.com/favicon.ico');
+			expect(result?.activityPub).toBeNull();
+		});
+
+		test.each([
+			['is down', () => setupMockStatusResponse('https://oginstagram.com/p/ABC123/', 500)],
+			['does not have the post', () => setupMockResponse('https://oginstagram.com/p/ABC123/', page('Post unavailable'))],
+		])('should read Instagram itself when the preview site %s', async (_name, setup) => {
+			const { summarize } = await import('@/plugins/instagram.js');
+			setup();
+			setupMockStatusResponse('https://oginstagram.com/favicon.ico', 404);
+			setupMockResponse('https://www.instagram.com/p/ABC123/', page('From Instagram'));
+			setupMockStatusResponse('https://www.instagram.com/favicon.ico', 404);
 
 			const result = await summarize(new URL('https://www.instagram.com/p/ABC123/'));
 
-			expect(result).not.toBeNull();
+			expect(result?.title).toBe('From Instagram');
 			expect(result?.sitename).toBe('Instagram');
 		});
 
-		test('should return result with minimal metadata', async () => {
+		test('should return null when both fail', async () => {
 			const { summarize } = await import('@/plugins/instagram.js');
-			const html = `<!DOCTYPE html>
-<html>
-<head>
-	<title>Instagram</title>
-</head>
-<body></body>
-</html>`;
-			setupMockResponse('https://www.instagram.com/p/MIN123/', html);
-
-			const result = await summarize(new URL('https://www.instagram.com/p/MIN123/'));
-
-			expect(result).not.toBeNull();
-			expect(result?.sitename).toBe('Instagram');
-		});
-
-		test('should handle scraping errors gracefully', async () => {
-			const { summarize } = await import('@/plugins/instagram.js');
-			// Mock to fail
+			setupMockStatusResponse('https://oginstagram.com/p/ERROR123/', 500);
 			setupMockStatusResponse('https://www.instagram.com/p/ERROR123/', 500);
 
-			const result = await summarize(new URL('https://www.instagram.com/p/ERROR123/'));
-
-			expect(result).toBeNull();
+			expect(await summarize(new URL('https://www.instagram.com/p/ERROR123/'))).toBeNull();
 		});
 	});
 });

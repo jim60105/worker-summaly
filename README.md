@@ -35,12 +35,14 @@ The API will be available at `http://localhost:8787`
 
 ## 🔌 Built-in Plugins
 
-Worker Summaly includes **20+ specialized plugins** for extracting metadata from popular platforms and services:
+Worker Summaly includes **30 specialized plugins** for extracting metadata from popular platforms and services:
 
 ### Social Media & Communication
 
 - **Twitter/X** - Enhanced metadata extraction for tweets
-- **Threads** - Meta's Threads platform support
+- **Threads** - Meta's Threads platform support, with a preview service as fallback
+- **Instagram** - Posts, reels and stories through a preview service
+- **Facebook** - Public posts, reels, videos and photos through a preview service
 - **Bluesky** - Decentralized social network support
 - **Misskey** - Japanese microblogging platform
 - **Plurk** - Timeline-based social network
@@ -60,10 +62,11 @@ Worker Summaly includes **20+ specialized plugins** for extracting metadata from
 
 - **Wikipedia** - Encyclopedia articles with API integration
 - **Amazon** - Product page metadata extraction
-- **Bahamut** - Taiwanese gaming and anime community
+- **Bahamut** - Taiwanese gaming and anime community (forum and home artworks)
 - **PTT** - Taiwan's largest online forum
 - **Komiflo** - Comic platform
 - **E-Hentai** - Adult content platform
+- **nHentai** - Adult content platform
 
 ### Art & Creative
 
@@ -76,13 +79,14 @@ Worker Summaly includes **20+ specialized plugins** for extracting metadata from
 - **DLsite** - Digital content marketplace
 - **Booth** - Creator marketplace metadata via the Booth JSON API
 - **Steam** - Valve's digital game distribution platform
+- **Steam Workshop** - User-made content for Steam games
 
 ### Other Services
 
 - **Branch.io** - Deep link resolution
 
-> [!WARNING]
-> The Instagram plugin is included but currently non-functional due to platform restrictions. It forces sitename to "Instagram" but cannot reliably extract metadata.
+> [!NOTE]
+> Some plugins depend on third-party services, which see the URLs being previewed: `oginstagram.com` (Instagram), `facebed.com` (Facebook), `fixthreads.seria.moe` (Threads, only when Threads itself fails), `tnktok.com` (TikTok), `fxtwitter.com` and `vxtwitter.com` (Twitter/X), and `bskx.app` (Bluesky). Pixiv thumbnails are served by `i.pixiv.re`.
 
 ## 📖 API Documentation
 
@@ -282,6 +286,8 @@ You should have received a copy of the GNU Affero General Public License along w
   - [Tissue](https://github.com/shikorism/tissue)
 - Underlying proxy:
   - [fxTikTok](https://github.com/okdargy/fxTikTok)
-  - [FixThreads](https://github.com/milanmdev/fixthreads)
+  - [FixThreads](https://github.com/seriaati/fixthreads)
+  - [OGInstagram](https://oginstagram.com)
+  - [facebed](https://facebed.com)
   - [FxEmbed](https://github.com/FxEmbed/FxEmbed)
   - [vxTwitter](https://github.com/dylanpdx/BetterTwitFix)

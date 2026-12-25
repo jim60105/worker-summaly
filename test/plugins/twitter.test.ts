@@ -199,4 +199,42 @@ describe('Twitter/X Plugin', () => {
 		expect(result).not.toBeNull();
 		expect(result?.icon).toBe('https://abs.twimg.com/favicons/twitter.2.ico');
 	});
+
+	test('quoted tweet should be appended and lend its media', async () => {
+		const { summarize } = await import('@/plugins/twitter.js');
+		setupMockJsonResponse('https://api.fxtwitter.com/i/status/1', {
+			tweet: {
+				author: { screen_name: 'testuser', name: 'Test User' },
+				text: 'Look at this',
+				quote: {
+					author: { screen_name: 'quoted' },
+					text: 'Original text',
+					possibly_sensitive: true,
+					media: { photos: [{ type: 'photo', url: 'https://pbs.twimg.com/media/quoted.jpg?name=orig' }] },
+				},
+			},
+		});
+
+		const result = await summarize(new URL('https://x.com/testuser/status/1'));
+
+		expect(result?.description).toBe('Look at this\n\nRT @quoted: Original text');
+		expect(result?.thumbnail).toBe('https://pbs.twimg.com/media/quoted.jpg?name=large');
+		expect(result?.sensitive).toBe(true);
+	});
+
+	test('video tweet should use the video thumbnail', async () => {
+		const { summarize } = await import('@/plugins/twitter.js');
+		const thumbnail = 'https://pbs.twimg.com/amplify_video_thumb/1/img/a.jpg';
+		const video = { type: 'video', url: 'https://video.twimg.com/a.mp4', thumbnail_url: thumbnail };
+		setupMockJsonResponse('https://api.fxtwitter.com/i/status/1', {
+			tweet: { author: { screen_name: 'a', name: 'A' }, text: 'Video', media: { videos: [video] } },
+		});
+		setupMockStatusResponse('https://api.fxtwitter.com/i/status/2', 500);
+		setupMockJsonResponse('https://api.vxtwitter.com/i/status/2', {
+			user_name: 'A', user_screen_name: 'a', text: 'Video', mediaURLs: [video.url], media_extended: [video], qrt: null,
+		});
+
+		expect((await summarize(new URL('https://x.com/a/status/1')))?.thumbnail).toBe(thumbnail);
+		expect((await summarize(new URL('https://x.com/a/status/2')))?.thumbnail).toBe(thumbnail);
+	});
 });

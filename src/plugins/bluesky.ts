@@ -112,6 +112,7 @@ interface BlueskyThreadResponse {
 			labels?: Array<{ val: string }>;
 			embed?: {
 				$type: string;
+				thumbnail?: string;
 				images?: Array<{ fullsize: string }>;
 			};
 		};
@@ -198,7 +199,7 @@ async function fetchOfficialApi(handle: string, postId: string): Promise<PostDat
 		replyCount: post.replyCount,
 		repostCount: post.repostCount,
 		likeCount: post.likeCount,
-		thumbnail: post.embed?.images?.[0]?.fullsize ?? null,
+		thumbnail: extractThumbnail(post.embed),
 		sensitive,
 	};
 }

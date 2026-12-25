@@ -193,7 +193,14 @@ export type GeneralScrapingOptions = {
 	contentLengthRequired?: boolean;
 };
 
-export async function general(_url: URL | string, opts?: GeneralScrapingOptions): Promise<Summary | null> {
+/**
+ * @param acceptsFinalUrl Returns false to give up on a page the request was redirected to, such as a login page
+ */
+export async function general(
+	_url: URL | string,
+	opts?: GeneralScrapingOptions,
+	acceptsFinalUrl?: (finalUrl: URL) => boolean,
+): Promise<Summary | null> {
 	let lang = opts?.lang;
 	if (lang && !lang.match(/^[\w-]+(\s*,\s*[\w-]+)*$/)) lang = null;
 
@@ -214,6 +221,16 @@ export async function general(_url: URL | string, opts?: GeneralScrapingOptions)
 		contentLengthLimit: opts?.contentLengthLimit,
 		contentLengthRequired: opts?.contentLengthRequired,
 	});
+
+	const finalUrl = new URL(res.response.url || url.href);
+	if (acceptsFinalUrl && !acceptsFinalUrl(finalUrl)) {
+		console.warn({
+			event: 'general_final_url_rejected',
+			url: url.href,
+			finalUrl: finalUrl.href,
+		});
+		return null;
+	}
 
 	return await parseGeneral(url, res, opts);
 }

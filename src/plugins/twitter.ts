@@ -9,6 +9,16 @@ export const name = 'twitter';
  * Merged with master on 2026-01-08
  */
 
+interface FxTwitterMedia {
+	mosaic?: {
+		type: string;
+		formats: { jpeg: string };
+	};
+	photos?: Array<{ type: string; url: string }>;
+	videos?: Array<{ type: string; url: string; thumbnail_url?: string }>;
+	all?: Array<{ type: string; url: string }>;
+}
+
 interface FxTwitterResponse {
 	tweet: {
 		author: {
@@ -27,19 +37,24 @@ interface FxTwitterResponse {
 			author: { screen_name: string };
 			url: string;
 			text?: string;
+			possibly_sensitive?: boolean;
+			media?: FxTwitterMedia;
 		};
-		media?: {
-			mosaic?: {
-				type: string;
-				formats: { jpeg: string };
-			};
-			photos?: Array<{ type: string; url: string }>;
-			all?: Array<{ type: string; url: string }>;
-		};
+		media?: FxTwitterMedia;
 	};
 }
 
-interface VxTwitterResponse {
+interface VxTwitterMedia {
+	mediaURLs?: string[];
+	combinedMediaUrl?: string | null;
+	media_extended?: Array<{
+		type: 'image' | 'video' | 'gif';
+		url: string;
+		thumbnail_url?: string;
+	}>;
+}
+
+interface VxTwitterResponse extends VxTwitterMedia {
 	user_screen_name: string;
 	user_name: string;
 	user_profile_image_url?: string;
@@ -50,17 +65,12 @@ interface VxTwitterResponse {
 	retweets?: number;
 	likes?: number;
 	possibly_sensitive?: boolean;
-	mediaURLs?: string[];
-	combinedMediaUrl?: string;
-	media_extended?: Array<{
-		type: 'image' | 'video' | 'gif';
-		url: string;
-	}>;
-	qrt?: {
+	qrt?: VxTwitterMedia & {
 		user_screen_name: string;
 		tweetURL: string;
 		text?: string;
-	};
+		possibly_sensitive?: boolean;
+	} | null;
 }
 
 export function test(url: URL): boolean {
@@ -68,47 +78,70 @@ export function test(url: URL): boolean {
 		/^\/[A-Za-z0-9_]{1,15}\/status\/\d+/.test(url.pathname);
 }
 
+/**
+ * Append the quoted tweet, whose own text may be all there is to see
+ */
+function buildDescription(text: string, quote?: { screenName: string; text?: string }): string {
+	return clip(quote ? `${text}\n\nRT @${quote.screenName}: ${quote.text ?? ''}`.trim() : text, 300);
+}
+
+function getFxThumbnail(media?: FxTwitterMedia): string | null {
+	// Prioritize mosaic (multi-photo composition)
+	if (media?.mosaic?.type === 'mosaic_photo') return media.mosaic.formats.jpeg;
+
+	const photo = media?.photos?.[0]?.url;
+	if (photo) return photo.split('?')[0] + '?name=large';
+
+	return media?.videos?.[0]?.thumbnail_url ?? null;
+}
+
+function getVxThumbnail(media?: VxTwitterMedia | null): string | null {
+	if (media?.combinedMediaUrl) return media.combinedMediaUrl;
+
+	const first = media?.media_extended?.[0];
+	// The URL of a video is not an image
+	if (first) return first.type === 'image' ? first.url : first.thumbnail_url ?? null;
+
+	return media?.mediaURLs?.[0] ?? null;
+}
+
 function buildSummary(tweet: FxTwitterResponse['tweet']): summary {
-	// Handle thumbnail: prioritize mosaic (multi-photo composition) or first photo
-	let thumbnail: string | null = null;
-	if (tweet.media?.mosaic?.type === 'mosaic_photo') {
-		thumbnail = tweet.media.mosaic.formats.jpeg;
-	} else if (tweet.media?.photos?.[0]) {
-		thumbnail = tweet.media.photos[0].url + '?name=large';
-	}
+	const ownThumbnail = getFxThumbnail(tweet.media);
+	const quoteThumbnail = ownThumbnail ? null : getFxThumbnail(tweet.quote?.media);
 
 	return {
 		title: tweet.author.name || tweet.author.screen_name,
 		icon: tweet.author.avatar_url || 'https://abs.twimg.com/favicons/twitter.2.ico',
-		description: clip(tweet.text, 300),
-		thumbnail,
+		description: buildDescription(tweet.text, tweet.quote && {
+			screenName: tweet.quote.author.screen_name,
+			text: tweet.quote.text,
+		}),
+		thumbnail: ownThumbnail ?? quoteThumbnail,
 		thumbnailStyle: null,
 		sitename: 'X (Twitter)',
 		player: { url: null, width: null, height: null, allow: [] },
-		sensitive: tweet.possibly_sensitive ?? false,
+		sensitive: tweet.possibly_sensitive || (quoteThumbnail !== null && tweet.quote?.possibly_sensitive) || false,
 		activityPub: null,
 		fediverseCreator: null,
 	};
 }
 
 function buildSummaryFromVx(data: VxTwitterResponse): summary {
-	// Handle thumbnail: use combinedMediaUrl or first mediaURL
-	let thumbnail: string | null = null;
-	if (data.combinedMediaUrl) {
-		thumbnail = data.combinedMediaUrl;
-	} else if (data.mediaURLs?.[0]) {
-		thumbnail = data.mediaURLs[0];
-	}
+	const ownThumbnail = getVxThumbnail(data);
+	const quoteThumbnail = ownThumbnail ? null : getVxThumbnail(data.qrt);
 
 	return {
 		title: data.user_name || data.user_screen_name,
 		icon: data.user_profile_image_url || 'https://abs.twimg.com/favicons/twitter.2.ico',
-		description: clip(data.text, 300),
-		thumbnail,
+		description: buildDescription(data.text, data.qrt ? {
+			screenName: data.qrt.user_screen_name,
+			text: data.qrt.text,
+		} : undefined),
+		thumbnail: ownThumbnail ?? quoteThumbnail,
 		thumbnailStyle: null,
 		sitename: 'X (Twitter)',
 		player: { url: null, width: null, height: null, allow: [] },
-		sensitive: data.possibly_sensitive ?? false,
+		sensitive: data.possibly_sensitive || (quoteThumbnail !== null && data.qrt?.possibly_sensitive) || false,
 		activityPub: null,
 		fediverseCreator: null,
 	};
@@ -139,9 +172,9 @@ export async function summarize(url: URL): Promise<summary | null> {
 		});
 	}
 
-	// 3. Fallback: try vxtwitter API
+	// 3. Fallback: try vxtwitter API, which rejects browsers
 	try {
-		const response = await get(`https://api.vxtwitter.com/i/status/${tweetId}`);
+		const response = await get(`https://api.vxtwitter.com/i/status/${tweetId}`, { userAgent: 'bot' });
 		const data = JSON.parse(response) as VxTwitterResponse;
 		return buildSummaryFromVx(data);
 	} catch (error) {

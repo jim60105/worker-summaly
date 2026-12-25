@@ -6,14 +6,15 @@ import { clip } from '@/utils/clip.js';
 export const name = 'ptt';
 
 export function test(url: URL): boolean {
-	if (url.hostname !== 'www.ptt.cc') return false;
+	if (url.hostname !== 'www.ptt.cc' && url.hostname !== 'ptt.cc') return false;
 	// Match /bbs/{board}/{article_id}.html
-	return /^\/bbs\/[a-zA-Z0-9_-]+\/M\.\d+\.A\.[A-Z0-9]+\.html$/.test(url.pathname);
+	return /^\/bbs\/[a-zA-Z0-9_-]+\/M\.\d+\.A\.[A-Za-z0-9]+\.html$/.test(url.pathname);
 }
 
 export async function summarize(url: URL, opts?: GeneralScrapingOptions): Promise<Summary | null> {
 	try {
-		const response = await fetch(url.href, {
+		// The certificate of ptt.cc only covers www.ptt.cc
+		const response = await fetch(new URL(url.pathname, 'https://www.ptt.cc').href, {
 			headers: {
 				'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/137.0',
 				'Accept': 'text/html',
@@ -48,30 +49,25 @@ export async function summarize(url: URL, opts?: GeneralScrapingOptions): Promis
 	}
 }
 
+const IMAGE_URL = /https?:\/\/[^\s<>"']+?\.(?:jpe?g|png|gif|webp)(?:\?[^\s<>"']*)?/gi;
+
 function buildSummary($: cheerio.CheerioAPI): Summary {
-	// Extract basic information from Open Graph
 	const ogTitle = $('meta[property="og:title"]').attr('content');
 	const ogDescription = $('meta[property="og:description"]').attr('content');
 
-	// Extract images from main content area
-	const mainContent = $('#main-content').text().substring(0, 1000);
-	const thumbnail = extractFirstImage(mainContent);
-
-	// Handle special format for news articles
-	let description = ogDescription;
-	if (description && description.includes('1.媒體來源:')) {
-		// Try to extract news content section
-		const newsContent = extractNewsContent(mainContent);
-		if (newsContent) {
-			description = newsContent;
-		}
-	}
+	const article = getArticleText($);
+	const text = (extractNewsContent(article) ?? article)
+		.replace(IMAGE_URL, '')
+		.replace(/[^\S\n]+$/gm, '')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+	const description = text || ogDescription;
 
 	return {
 		title: ogTitle || 'PTT 文章',
 		icon: 'https://www.ptt.cc/favicon.ico',
 		description: description ? clip(description, 300) : null,
-		thumbnail,
+		thumbnail: article.match(IMAGE_URL)?.[0] ?? null,
 		thumbnailStyle: null,
 		sitename: 'PTT',
 		player: { url: null, width: null, height: null, allow: [] },
@@ -80,27 +76,21 @@ function buildSummary($: cheerio.CheerioAPI): Summary {
 	};
 }
 
-function extractFirstImage(text: string): string | null {
-	// Extract the first image URL from article text
-	const pattern = /https:\/\/[^\s]+\.(jpg|jpeg|png|gif|webp)/i;
-	const match = text.match(pattern);
-	return match ? match[0] : null;
+/**
+ * Get the text of the article itself, without its header, the signature of the site and the comments
+ */
+function getArticleText($: cheerio.CheerioAPI): string {
+	const content = $('#main-content').clone();
+	const nodes = content.contents();
+	const end = nodes.toArray().findIndex(node => $(node).is('span.f2') && $(node).text().startsWith('※ 發信站:'));
+	if (end !== -1) nodes.slice(end).remove();
+	content.find('.article-metaline, .article-metaline-right, .push, span.f2').remove();
+	return content.text().trim().replace(/\n--$/, '');
 }
 
+/**
+ * News articles start with a form (source, reporter, headline); only its fourth item is the news itself
+ */
 function extractNewsContent(text: string): string | null {
-	// Try to extract content from news article format
-	// Format: 4.完整新聞內文: ... 5.完整新聞連結
-	const matches = text.match(/4\.完整新聞內文:[\s\S]+?5\.完整新聞連結/);
-	if (!matches) return null;
-
-	const content = matches[0]
-		.replace('4.完整新聞內文:', '')
-		.replace(/5\.完整新聞連結.*$/s, '')
-		.split('\n')
-		.filter(line => !line.trim().startsWith('※'))
-		.join('\n')
-		.replace(/^\s*\n/gm, '')
-		.trim();
-
-	return content.substring(0, 300);
+	return /4\.\s*完整新聞內文\s*[：:]([\s\S]+?)(?=\n\s*5\.\s*完整新聞連結|$)/.exec(text)?.[1].trim() || null;
 }
