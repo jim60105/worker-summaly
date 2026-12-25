@@ -215,7 +215,10 @@ Main summarization endpoint.
 |-----------|------|----------|-------------|---------|
 | `url` | string | Yes | The URL to summarize | - |
 | `lang` | string | No | Accept-Language header value | - |
-| `timeout` | number | No | Operation timeout in milliseconds | 60000 (60s) |
+| `followRedirects` | boolean | No | Whether to follow redirects | true |
+| `operationTimeout` | number | No | Timeout of each request including its body, in milliseconds | 60000 (60s) |
+| `timeout` | number | No | Alias of `operationTimeout` | - |
+| `responseTimeout` | number | No | Timeout until the response headers arrive, in milliseconds | - |
 | `contentLengthLimit` | number | No | Maximum response size in bytes | 10485760 (10MB) |
 | `contentLengthRequired` | boolean | No | Require Content-Length header | false |
 | `userAgent` | string | No | Custom User-Agent header | iPad Safari UA |
@@ -292,8 +295,8 @@ interface SummalyOptions {
   followRedirects?: boolean;      // Follow HTTP redirects (default: true)
   plugins?: SummalyPlugin[];      // Custom plugins
   userAgent?: string;             // Custom User-Agent
-  responseTimeout?: number;       // Response timeout in ms
-  operationTimeout?: number;      // Total operation timeout in ms
+  responseTimeout?: number;       // Timeout until the response headers, in ms
+  operationTimeout?: number;      // Timeout of each request including its body, in ms
   contentLengthLimit?: number;    // Max content length in bytes
   contentLengthRequired?: boolean; // Require Content-Length header
 }
@@ -420,6 +423,6 @@ Configuration is in [wrangler.jsonc](wrangler.jsonc):
 
 1. **Input Validation**: URL parameter is validated before processing
 2. **Content-Length Limits**: Configurable limit to prevent memory exhaustion
-3. **Timeout Handling**: Uses `AbortSignal.timeout()` for request timeouts
+3. **Timeout Handling**: Uses abort signals that cover both the response headers and the body
 4. **CORS**: Properly configured CORS headers for API responses
 5. **Error Handling**: Errors are caught and returned as JSON with appropriate status codes

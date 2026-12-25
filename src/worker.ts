@@ -54,6 +54,14 @@ function parseNumberParam(value: string | null): number | undefined {
 }
 
 /**
+ * Parse timeout query parameter
+ * @returns milliseconds or undefined if invalid/missing. 0 is ignored, since it would disable the timeout
+ */
+function parseTimeoutParam(value: string | null): number | undefined {
+	return parseNumberParam(value) || undefined;
+}
+
+/**
  * Parse boolean query parameter
  * @returns parsed boolean or undefined if missing
  */
@@ -110,7 +118,12 @@ export default {
 			const lang = requestUrl.searchParams.get('lang') || undefined;
 			
 			// Parse new optional parameters
-			const timeout = parseNumberParam(requestUrl.searchParams.get('timeout'));
+			// Misskey sends operationTimeout; timeout is its shorter alias
+			const operationTimeout =
+				parseTimeoutParam(requestUrl.searchParams.get('operationTimeout')) ??
+				parseTimeoutParam(requestUrl.searchParams.get('timeout'));
+			const responseTimeout = parseTimeoutParam(requestUrl.searchParams.get('responseTimeout'));
+			const followRedirects = parseBooleanParam(requestUrl.searchParams.get('followRedirects')) ?? true;
 			const contentLengthLimit = parseNumberParam(requestUrl.searchParams.get('contentLengthLimit'));
 			const contentLengthRequired = parseBooleanParam(requestUrl.searchParams.get('contentLengthRequired'));
 			const userAgent = requestUrl.searchParams.get('userAgent') || undefined;
@@ -147,7 +160,9 @@ export default {
 				event: 'summarization_request',
 				targetUrl,
 				lang: lang || 'default',
-				timeout: timeout || 'default',
+				followRedirects,
+				operationTimeout: operationTimeout || 'default',
+				responseTimeout: responseTimeout || 'default',
 				contentLengthLimit: contentLengthLimit || 'default',
 				contentLengthRequired: contentLengthRequired ?? 'default',
 				userAgent: userAgent || 'default',
@@ -156,7 +171,9 @@ export default {
 			try {
 				const result: SummalyResult = await summaly(targetUrl, {
 					lang,
-					operationTimeout: timeout,
+					followRedirects,
+					operationTimeout,
+					responseTimeout,
 					contentLengthLimit,
 					contentLengthRequired,
 					userAgent,

@@ -89,7 +89,7 @@ Worker Summaly includes **20+ specialized plugins** for extracting metadata from
 ### Endpoint
 
 ```http
-GET /?url={target_url}&lang={language}&timeout={timeout}&contentLengthLimit={limit}&contentLengthRequired={boolean}&userAgent={agent}
+GET /?url={target_url}&lang={language}&followRedirects={boolean}&operationTimeout={timeout}&responseTimeout={timeout}&contentLengthLimit={limit}&contentLengthRequired={boolean}&userAgent={agent}
 ```
 
 ### Query Parameters
@@ -98,7 +98,10 @@ GET /?url={target_url}&lang={language}&timeout={timeout}&contentLengthLimit={lim
 |-----------|----------|----------|---------------------------------------------------|---------|
 | `url`     | string   | ✅       | The URL of the web page to summarize              | - |
 | `lang`    | string   | ❌       | Accept-Language header value (e.g., `en`, `ja`)   | - |
-| `timeout` | number   | ❌       | Operation timeout in milliseconds                 | 60000 (60s) |
+| `followRedirects` | boolean | ❌  | Whether to follow redirects                       | true |
+| `operationTimeout` | number | ❌  | Timeout of each request including its body, in milliseconds | 60000 (60s) |
+| `timeout` | number   | ❌       | Alias of `operationTimeout`                       | - |
+| `responseTimeout` | number | ❌   | Timeout until the response headers arrive, in milliseconds | - |
 | `contentLengthLimit` | number | ❌ | Maximum response size in bytes              | 10485760 (10MB) |
 | `contentLengthRequired` | boolean | ❌ | Require Content-Length header            | false |
 | `userAgent` | string | ❌       | Custom User-Agent header                        | iPad Safari UA |
