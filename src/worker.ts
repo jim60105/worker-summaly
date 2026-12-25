@@ -4,8 +4,9 @@ import type { SummalyResult } from './summary.js';
 /**
  * Environment bindings for the Worker
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Env {
+	/** User-Agent for outgoing requests. Takes precedence over the userAgent query parameter */
+	SUMMALY_USER_AGENT?: string;
 	// Optional: Can add KV, D1 bindings for caching in the future
 	// CACHE: KVNamespace;
 }
@@ -81,8 +82,7 @@ function parseBooleanParam(value: string | null): boolean | undefined {
 export default {
 	async fetch(
 		request: Request,
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		_env: Env,
+		env: Env,
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		_ctx: ExecutionContext,
 	): Promise<Response> {
@@ -126,7 +126,7 @@ export default {
 			const followRedirects = parseBooleanParam(requestUrl.searchParams.get('followRedirects')) ?? true;
 			const contentLengthLimit = parseNumberParam(requestUrl.searchParams.get('contentLengthLimit'));
 			const contentLengthRequired = parseBooleanParam(requestUrl.searchParams.get('contentLengthRequired'));
-			const userAgent = requestUrl.searchParams.get('userAgent') || undefined;
+			const userAgent = env.SUMMALY_USER_AGENT || requestUrl.searchParams.get('userAgent') || undefined;
 
 			// Validate required parameter
 			if (!targetUrl) {

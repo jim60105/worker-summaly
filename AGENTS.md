@@ -221,7 +221,9 @@ Main summarization endpoint.
 | `responseTimeout` | number | No | Timeout until the response headers arrive, in milliseconds | - |
 | `contentLengthLimit` | number | No | Maximum response size in bytes | 10485760 (10MB) |
 | `contentLengthRequired` | boolean | No | Require Content-Length header | false |
-| `userAgent` | string | No | Custom User-Agent header | iPad Safari UA |
+| `userAgent` | string | No | Custom User-Agent header. Ignored while `SUMMALY_USER_AGENT` is set | iPad Safari UA |
+
+**Environment Variables:** `SUMMALY_USER_AGENT` (set in `wrangler.jsonc`) is the User-Agent for outgoing requests and takes precedence over the `userAgent` query parameter.
 
 **Response:** `SummalyResult` JSON object
 
@@ -240,7 +242,7 @@ curl "https://your-worker.workers.dev/?url=https://example.com&contentLengthLimi
 # Require Content-Length header
 curl "https://your-worker.workers.dev/?url=https://example.com&contentLengthRequired=true"
 
-# Custom User-Agent
+# Custom User-Agent (needs SUMMALY_USER_AGENT to be unset)
 curl "https://your-worker.workers.dev/?url=https://example.com&userAgent=MyBot/1.0"
 
 # Combine multiple parameters

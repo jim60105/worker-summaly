@@ -88,7 +88,7 @@ describe('TikTok Plugin', () => {
 	});
 
 	describe('User agent handling', () => {
-		test('should use default userAgent when opts is undefined', async () => {
+		test.each([undefined, { userAgent: 'Safari' }])('should always identify as a bot (opts: %o)', async (opts) => {
 			const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -117,9 +117,8 @@ describe('TikTok Plugin', () => {
 
 			global.fetch = customFetch as typeof fetch;
 			const { summarize } = await import('@/plugins/tiktok.js');
-			await summarize(new URL('https://www.tiktok.com/@user/video/123456'));
+			await summarize(new URL('https://www.tiktok.com/@user/video/123456'), opts);
 
-			// Should use default userAgent 'bot'
 			expect(capturedUserAgent).toBe('bot');
 		});
 	});

@@ -9,6 +9,8 @@
 
 import { expect, test, describe, beforeEach, afterEach } from 'vitest';
 import { summaly, summalyDefaultOptions } from '@/index.js';
+import worker, { type Env } from '@/worker.js';
+import { DEFAULT_BOT_UA } from '@/utils/fetch.js';
 import { getHtmlFixture } from './fixtures/html.js';
 import { getOembedFixture } from './fixtures/oembed.js';
 
@@ -549,6 +551,30 @@ describe('malformed pages', () => {
 		const summary = await summarizeHead(`<meta property="og:image" content="${dataUrl}"><meta property="og:video" content="${dataUrl}">`);
 		expect(summary.thumbnail).toBe(dataUrl);
 		expect(summary.player.url).toBeNull();
+	});
+});
+
+describe('worker User-Agent', () => {
+	test.each<[string, Env, string, string]>([
+		['SUMMALY_USER_AGENT wins over the query', { SUMMALY_USER_AGENT: 'env-ua' }, '&userAgent=query-ua', 'env-ua'],
+		['the query is used without SUMMALY_USER_AGENT', {}, '&userAgent=query-ua', 'query-ua'],
+		['an empty SUMMALY_USER_AGENT counts as unset', { SUMMALY_USER_AGENT: '' }, '&userAgent=query-ua', 'query-ua'],
+		['the default is used without either', {}, '', DEFAULT_BOT_UA],
+	])('%s', async (_label, env, query, expected) => {
+		const userAgents: (string | null)[] = [];
+		global.fetch = (async (url: string, init: RequestInit) => {
+			userAgents.push(new Headers(init.headers).get('user-agent'));
+			const response = new Response(init.method === 'HEAD' ? null : getHtmlFixture('basic.html'), { headers: { 'content-type': 'text/html' } });
+			Object.defineProperty(response, 'url', { value: url });
+			return response;
+		}) as typeof fetch;
+
+		const request = new Request(`https://worker.test/?url=${encodeURIComponent(host)}${query}`);
+		const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, {} as ExecutionContext);
+
+		expect(response.status).toBe(200);
+		// Redirect check, page and favicon
+		expect(userAgents).toEqual([expected, expected, expected]);
 	});
 });
 

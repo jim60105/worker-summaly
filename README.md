@@ -104,7 +104,15 @@ GET /?url={target_url}&lang={language}&followRedirects={boolean}&operationTimeou
 | `responseTimeout` | number | ❌   | Timeout until the response headers arrive, in milliseconds | - |
 | `contentLengthLimit` | number | ❌ | Maximum response size in bytes              | 10485760 (10MB) |
 | `contentLengthRequired` | boolean | ❌ | Require Content-Length header            | false |
-| `userAgent` | string | ❌       | Custom User-Agent header                        | iPad Safari UA |
+| `userAgent` | string | ❌       | Custom User-Agent header. Ignored while `SUMMALY_USER_AGENT` is set | iPad Safari UA |
+
+### Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `SUMMALY_USER_AGENT` | User-Agent for outgoing requests. It takes precedence over the `userAgent` query parameter, which Misskey always sends. Set to iPad Safari in `wrangler.jsonc`; remove it there to use the query parameter instead. |
+
+Some plugins send a fixed User-Agent, because their site or API needs a specific one.
 
 ### Example Request
 
@@ -115,7 +123,7 @@ curl "https://your-worker.workers.dev/?url=https://www.youtube.com/watch?v=dQw4w
 # With timeout and content length limit
 curl "https://your-worker.workers.dev/?url=https://example.com&timeout=5000&contentLengthLimit=1048576"
 
-# With custom user agent
+# With custom user agent (needs SUMMALY_USER_AGENT to be unset)
 curl "https://your-worker.workers.dev/?url=https://example.com&userAgent=MyBot/1.0"
 
 # Require Content-Length header

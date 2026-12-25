@@ -28,10 +28,10 @@ export async function summarize(url: URL, opts?: GeneralScrapingOptions): Promis
 		return proxyUrl;
 	};
 
-	// Ensure a default user-agent is set so remote services accept our requests
+	// tnktok.com serves metadata to bots only and redirects browsers to tiktok.com
 	const localOpts: GeneralScrapingOptions = {
 		...(opts || {}),
-		userAgent: opts?.userAgent || 'bot',
+		userAgent: 'bot',
 	};
 
 	// Try tnktok.com

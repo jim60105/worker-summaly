@@ -134,6 +134,9 @@ describe('Worker Entry Point', () => {
 						res.write('<!doctype html>');
 						setTimeout(() => res.end(page), 3000);
 						break;
+					case '/user-agent':
+						res.writeHead(200, html).end(`<title>${req.headers['user-agent']}</title>`);
+						break;
 					case '/large':
 						// Chunked, so there is no content-length to check in advance
 						res.writeHead(200, html);
@@ -178,6 +181,11 @@ describe('Worker Entry Point', () => {
 
 		it('should not limit the body with responseTimeout', async () => {
 			expect(await summarize('/slow-body', { responseTimeout: '1000' })).toMatchObject({ status: 200, json: { title: 'Local page' } });
+		});
+
+		it('should use SUMMALY_USER_AGENT of wrangler.jsonc instead of the query', async () => {
+			const { json } = await summarize('/user-agent', { userAgent: 'SummalyBot/0.0.0' });
+			expect(json.title).toContain('iPad');
 		});
 
 		it('should ignore a timeout of 0', async () => {
