@@ -27,7 +27,9 @@ Worker Summaly extracts metadata from web pages including:
 #### Social Media & Communication
 
 - **Twitter/X** - Enhanced metadata extraction for tweets
-- **Threads** - Meta's Threads platform support
+- **Threads** - Meta's Threads platform support, with a preview service as fallback
+- **Instagram** - Posts, reels and stories through a preview service
+- **Facebook** - Public posts, reels, videos and photos through a preview service
 - **Bluesky** - Decentralized social network support
 - **Misskey** - Japanese microblogging platform
 - **Plurk** - Timeline-based social network
@@ -47,10 +49,11 @@ Worker Summaly extracts metadata from web pages including:
 
 - **Wikipedia** - Encyclopedia articles with API integration
 - **Amazon** - Product page metadata extraction
-- **Bahamut** - Taiwanese gaming and anime community
+- **Bahamut** - Taiwanese gaming and anime community (forum and home artworks)
 - **PTT** - Taiwan's largest online forum
 - **Komiflo** - Comic platform
 - **E-Hentai** - Adult content platform
+- **nHentai** - Adult content platform
 
 #### Art & Creative
 
@@ -63,6 +66,7 @@ Worker Summaly extracts metadata from web pages including:
 - **DLsite** - Digital content marketplace
 - **Booth** - Creator marketplace metadata via the Booth JSON API
 - **Steam** - Valve's digital game distribution platform
+- **Steam Workshop** - User-made content for Steam games
 
 #### Other Services
 
@@ -89,13 +93,16 @@ src/
 │   ├── ehentai.ts        # E-Hentai galleries
 │   ├── iwara.ts          # Iwara videos
 │   ├── komiflo.ts        # Komiflo comics
+│   ├── nhentai.ts        # nHentai galleries
 │   ├── nijie.ts          # Nijie illustrations
 │   ├── threads.ts        # Threads posts
 │   ├── misskey.ts        # Misskey notes
 │   ├── plurk.ts          # Plurk posts
 │   ├── spotify.ts        # Spotify oEmbed
 │   ├── steam.ts          # Steam game pages
+│   ├── steam-workshop.ts # Steam Workshop items
 │   ├── weibo.ts          # Weibo posts
+│   ├── facebook.ts       # Facebook posts/reels
 │   ├── instagram.ts      # Instagram posts/reels
 │   ├── pchome.ts         # PChome products
 │   ├── tiktok.ts         # TikTok videos
@@ -109,6 +116,7 @@ src/
     ├── fetch.ts          # HTTP client using native fetch API
     ├── encoding.ts       # Character encoding detection/conversion
     ├── clip.ts           # Text truncation utility
+    ├── gallery-tags.ts   # Tag list formatting shared by the gallery plugins
     ├── cleanup-title.ts  # Title normalization
     ├── null-or-empty.ts  # String validation helpers
     └── status-error.ts   # Custom HTTP error class
@@ -122,10 +130,12 @@ test/
 │   ├── bluesky.test.ts   # Bluesky social tests
 │   ├── dlsite.test.ts    # DLsite product tests
 │   ├── ehentai.test.ts   # E-Hentai gallery tests
+│   ├── facebook.test.ts  # Facebook post tests
 │   ├── instagram.test.ts # Instagram post tests
 │   ├── iwara.test.ts     # Iwara video tests
 │   ├── komiflo.test.ts   # Komiflo manga tests
 │   ├── misskey.test.ts   # Misskey/Fediverse tests
+│   ├── nhentai.test.ts   # nHentai gallery tests
 │   ├── nijie.test.ts     # Nijie illustration tests
 │   ├── pchome.test.ts    # PChome 24h product tests
 │   ├── pixiv.test.ts     # Pixiv artwork tests
@@ -133,6 +143,7 @@ test/
 │   ├── ptt.test.ts       # PTT forum tests
 │   ├── spotify.test.ts   # Spotify oEmbed tests
 │   ├── steam.test.ts     # Steam game plugin tests
+│   ├── steam-workshop.test.ts # Steam Workshop item tests
 │   ├── threads.test.ts   # Threads social tests
 │   ├── tiktok.test.ts    # TikTok video tests
 │   ├── twitter.test.ts   # Twitter/X status tests
