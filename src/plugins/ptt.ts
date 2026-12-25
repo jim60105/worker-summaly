@@ -72,6 +72,7 @@ function buildSummary($: cheerio.CheerioAPI): Summary {
 		icon: 'https://www.ptt.cc/favicon.ico',
 		description: description ? clip(description, 300) : null,
 		thumbnail,
+		thumbnailStyle: null,
 		sitename: 'PTT',
 		player: { url: null, width: null, height: null, allow: [] },
 		activityPub: null,

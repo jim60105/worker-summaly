@@ -198,6 +198,7 @@ function buildSummary(data: SteamAppData): Summary {
 		icon: 'https://store.steampowered.com/favicon.ico',
 		description: clip(fullDescription, 300),
 		thumbnail: data.header_image || null,
+		thumbnailStyle: 'summary_large_image',
 		sitename: 'Steam',
 		sensitive,
 		player: { url: null, width: null, height: null, allow: [] },

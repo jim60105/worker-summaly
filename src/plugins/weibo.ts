@@ -150,6 +150,7 @@ function buildSummary(status: WeiboStatusResponse['data']): Summary {
 		icon: icon || 'https://weibo.com/favicon.ico',
 		description,
 		thumbnail,
+		thumbnailStyle: null,
 		sitename: 'Weibo',
 		player: { url: null, width: null, height: null, allow: [] },
 		sensitive: false,

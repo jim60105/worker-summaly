@@ -8,7 +8,9 @@
 /* dependencies below */
 
 import { expect, test, describe, beforeEach, afterEach } from 'vitest';
-import { summaly } from '@/index.js';
+import { summaly, summalyDefaultOptions } from '@/index.js';
+import worker, { type Env } from '@/worker.js';
+import { DEFAULT_BOT_UA } from '@/utils/fetch.js';
 import { getHtmlFixture } from './fixtures/html.js';
 import { getOembedFixture } from './fixtures/oembed.js';
 
@@ -104,6 +106,7 @@ test('basic', async () => {
 		icon: null,
 		description: null,
 		thumbnail: null,
+		thumbnailStyle: null,
 		player: {
 			url: null,
 			width: null,
@@ -208,6 +211,18 @@ describe('TwitterCard', () => {
 		expect(summary.thumbnail).toBe('https://himasaku.net/himasaku.png');
 	});
 
+	test.each([
+		['missing', 'basic.html', null],
+		['summary', 'twitter-card-summary.html', 'summary'],
+		['summary_large_image', 'twitter-card-summary-large-image.html', 'summary_large_image'],
+		['unsupported', 'twitter-card-player.html', null],
+	])('thumbnailStyle: %s', async (_label, html, expected) => {
+		setupMockResponse(host + '/', getHtmlFixture(html));
+
+		const summary = await summaly(host);
+		expect(summary.thumbnailStyle).toBe(expected);
+	});
+
 	test('Player detection - PeerTube:video => video', async () => {
 		const html = getHtmlFixture('player-peertube-video.html');
 		setupMockResponse(host + '/', html);
@@ -251,6 +266,7 @@ describe('oEmbed', () => {
 		'invalid/oembed-insecure.json',
 		'invalid/oembed-invalid-height.json',
 		'invalid/oembed-no-height.json',
+		'invalid/oembed-no-html.json',
 		'invalid/oembed-no-version.json',
 		'invalid/oembed-old.json',
 		'invalid/oembed-photo.json',
@@ -477,6 +493,101 @@ describe('UserAgent', () => {
 		await summaly(host, { userAgent: 'test-ua' });
 
 		expect(ua).toBe('test-ua');
+	});
+});
+
+describe('related requests', () => {
+	test('the redirect check, oEmbed and favicon requests use the given userAgent', async () => {
+		const requests: Record<string, string | null> = {};
+		global.fetch = (async (url: string, init: RequestInit) => {
+			requests[`${init.method} ${url}`] = new Headers(init.headers).get('user-agent');
+			const response = new Response(init.method === 'HEAD' ? null : getHtmlFixture('oembed.html'), { headers: { 'content-type': 'text/html' } });
+			Object.defineProperty(response, 'url', { value: url });
+			return response;
+		}) as typeof fetch;
+
+		await summaly(host + '/', { userAgent: 'test-ua' });
+
+		expect(requests).toEqual({
+			[`HEAD ${host}/`]: 'test-ua',
+			[`GET ${host}/`]: 'test-ua',
+			[`HEAD ${host}/favicon.ico`]: 'test-ua',
+			[`GET ${host}/oembed.json`]: 'test-ua',
+		});
+	});
+});
+
+describe('malformed pages', () => {
+	const summarizeHead = async (headContent: string, body = '') => {
+		setupMockResponse(host + '/', `<!doctype html><html><head><title>Page</title>${headContent}</head><body>${body}</body></html>`);
+		return await summaly(host);
+	};
+
+	test.each(['svg', 'math'])('ignores <title> inside <%s>', async (tag) => {
+		const summary = await summarizeHead('', `<${tag}><title>Icon</title></${tag}>`);
+		expect(summary.title).toBe('Page');
+	});
+
+	test('unresolvable og:image and icon do not fail the summary', async () => {
+		const summary = await summarizeHead('<meta property="og:image" content="http://"><link rel="icon" href="http://">');
+		expect(summary.title).toBe('Page');
+		expect(summary.thumbnail).toBeNull();
+		expect(summary.icon).toBeNull();
+	});
+
+	test('drops javascript: URLs', async () => {
+		const summary = await summarizeHead(`
+			<meta property="og:image" content="javascript:alert(1)">
+			<meta name="twitter:player" content="javascript:alert(2)">
+			<link rel="alternate" type="application/activity+json" href="javascript:alert(3)">
+		`);
+		expect(summary.thumbnail).toBeNull();
+		expect(summary.player.url).toBeNull();
+		expect(summary.activityPub).toBeNull();
+	});
+
+	test('keeps image data URLs for thumbnails only', async () => {
+		const dataUrl = 'data:image/png;base64,AAAA';
+		const summary = await summarizeHead(`<meta property="og:image" content="${dataUrl}"><meta property="og:video" content="${dataUrl}">`);
+		expect(summary.thumbnail).toBe(dataUrl);
+		expect(summary.player.url).toBeNull();
+	});
+});
+
+describe('worker User-Agent', () => {
+	test.each<[string, Env, string, string]>([
+		['SUMMALY_USER_AGENT wins over the query', { SUMMALY_USER_AGENT: 'env-ua' }, '&userAgent=query-ua', 'env-ua'],
+		['the query is used without SUMMALY_USER_AGENT', {}, '&userAgent=query-ua', 'query-ua'],
+		['an empty SUMMALY_USER_AGENT counts as unset', { SUMMALY_USER_AGENT: '' }, '&userAgent=query-ua', 'query-ua'],
+		['the default is used without either', {}, '', DEFAULT_BOT_UA],
+	])('%s', async (_label, env, query, expected) => {
+		const userAgents: (string | null)[] = [];
+		global.fetch = (async (url: string, init: RequestInit) => {
+			userAgents.push(new Headers(init.headers).get('user-agent'));
+			const response = new Response(init.method === 'HEAD' ? null : getHtmlFixture('basic.html'), { headers: { 'content-type': 'text/html' } });
+			Object.defineProperty(response, 'url', { value: url });
+			return response;
+		}) as typeof fetch;
+
+		const request = new Request(`https://worker.test/?url=${encodeURIComponent(host)}${query}`);
+		const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], env, {} as ExecutionContext);
+
+		expect(response.status).toBe(200);
+		// Redirect check, page and favicon
+		expect(userAgents).toEqual([expected, expected, expected]);
+	});
+});
+
+describe('options', () => {
+	test('指定したオプションが以降の呼び出しに引き継がれないこと', async () => {
+		const html = getHtmlFixture('basic.html');
+		const defaults = { ...summalyDefaultOptions };
+
+		setupMockResponse(host + '/', html);
+
+		await expect(summaly(host, { contentLengthLimit: Buffer.byteLength(html) - 1, userAgent: 'test-ua' })).rejects.toThrow();
+		expect(summalyDefaultOptions).toEqual(defaults);
+		expect(await summaly(host)).toBeDefined();
 	});
 });
 

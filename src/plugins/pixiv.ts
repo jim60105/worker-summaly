@@ -139,6 +139,7 @@ function buildSummary(body: NonNullable<PixivAjaxResponse['body']>, artworkId: s
 		icon: 'https://www.pixiv.net/favicon.ico',
 		description: clip(fullDescription, 300),
 		thumbnail,
+		thumbnailStyle: 'summary_large_image',
 		sitename: 'Pixiv',
 		sensitive,
 		player: { url: null, width: null, height: null, allow: [] },

@@ -7,6 +7,7 @@ import { SummalyResult } from '@/summary.js';
 import { SummalyPlugin as _SummalyPlugin } from '@/iplugin.js';
 import { general, type GeneralScrapingOptions } from '@/general.js';
 import { head } from '@/utils/fetch.js';
+import { sanitizeUrls } from '@/utils/sanitize-urls.js';
 import { plugins as builtinPlugins } from '@/plugins/index.js';
 
 export type SummalyPlugin = _SummalyPlugin;
@@ -34,13 +35,13 @@ export type SummalyOptions = {
 
 	/**
 	 * Response timeout.
-	 * Set timeouts for each phase, such as host name resolution and socket communication.
+	 * Set the timeout until the response headers arrive.
 	 */
 	responseTimeout?: number;
 
 	/**
 	 * Operation timeout.
-	 * Set the timeout from the start to the end of the request.
+	 * Set the timeout from the start of a request to the end of its body. 0 disables it.
 	 */
 	operationTimeout?: number;
 
@@ -87,14 +88,17 @@ function getPluginName(plugin: SummalyPlugin): string {
  * Summarize an web page
  */
 export const summaly = async (url: string, options?: SummalyOptions): Promise<SummalyResult> => {
-	const opts = Object.assign(summalyDefaultOptions, options);
+	const opts: SummalyOptions = {
+		...summalyDefaultOptions,
+		...options,
+	};
 
 	const plugins = builtinPlugins.concat(opts.plugins || []);
 
 	let actualUrl = url;
 	if (opts.followRedirects) {
 		try {
-			const response = await head(url);
+			const response = await head(url, opts);
 			actualUrl = response.url;
 			if (actualUrl !== url) {
 				console.debug({
@@ -203,7 +207,8 @@ export const summaly = async (url: string, options?: SummalyOptions): Promise<Su
 		sensitive: summary.sensitive,
 	});
 
-	return Object.assign(summary, {
+	return {
+		...sanitizeUrls(summary),
 		url: actualUrl,
-	});
+	};
 };

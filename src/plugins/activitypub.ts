@@ -197,6 +197,7 @@ async function buildSummary(object: ActivityPubObject, url: URL): Promise<Summar
 		icon,
 		description,
 		thumbnail,
+		thumbnailStyle: null,
 		sitename: domain,
 		sensitive: object.sensitive ?? !!object.summary,
 		player: { url: null, width: null, height: null, allow: [] },

@@ -4,8 +4,9 @@ import type { SummalyResult } from './summary.js';
 /**
  * Environment bindings for the Worker
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Env {
+	/** User-Agent for outgoing requests. Takes precedence over the userAgent query parameter */
+	SUMMALY_USER_AGENT?: string;
 	// Optional: Can add KV, D1 bindings for caching in the future
 	// CACHE: KVNamespace;
 }
@@ -54,6 +55,14 @@ function parseNumberParam(value: string | null): number | undefined {
 }
 
 /**
+ * Parse timeout query parameter
+ * @returns milliseconds or undefined if invalid/missing. 0 is ignored, since it would disable the timeout
+ */
+function parseTimeoutParam(value: string | null): number | undefined {
+	return parseNumberParam(value) || undefined;
+}
+
+/**
  * Parse boolean query parameter
  * @returns parsed boolean or undefined if missing
  */
@@ -73,8 +82,7 @@ function parseBooleanParam(value: string | null): boolean | undefined {
 export default {
 	async fetch(
 		request: Request,
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		_env: Env,
+		env: Env,
 		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		_ctx: ExecutionContext,
 	): Promise<Response> {
@@ -110,10 +118,15 @@ export default {
 			const lang = requestUrl.searchParams.get('lang') || undefined;
 			
 			// Parse new optional parameters
-			const timeout = parseNumberParam(requestUrl.searchParams.get('timeout'));
+			// Misskey sends operationTimeout; timeout is its shorter alias
+			const operationTimeout =
+				parseTimeoutParam(requestUrl.searchParams.get('operationTimeout')) ??
+				parseTimeoutParam(requestUrl.searchParams.get('timeout'));
+			const responseTimeout = parseTimeoutParam(requestUrl.searchParams.get('responseTimeout'));
+			const followRedirects = parseBooleanParam(requestUrl.searchParams.get('followRedirects')) ?? true;
 			const contentLengthLimit = parseNumberParam(requestUrl.searchParams.get('contentLengthLimit'));
 			const contentLengthRequired = parseBooleanParam(requestUrl.searchParams.get('contentLengthRequired'));
-			const userAgent = requestUrl.searchParams.get('userAgent') || undefined;
+			const userAgent = env.SUMMALY_USER_AGENT || requestUrl.searchParams.get('userAgent') || undefined;
 
 			// Validate required parameter
 			if (!targetUrl) {
@@ -147,7 +160,9 @@ export default {
 				event: 'summarization_request',
 				targetUrl,
 				lang: lang || 'default',
-				timeout: timeout || 'default',
+				followRedirects,
+				operationTimeout: operationTimeout || 'default',
+				responseTimeout: responseTimeout || 'default',
 				contentLengthLimit: contentLengthLimit || 'default',
 				contentLengthRequired: contentLengthRequired ?? 'default',
 				userAgent: userAgent || 'default',
@@ -156,7 +171,9 @@ export default {
 			try {
 				const result: SummalyResult = await summaly(targetUrl, {
 					lang,
-					operationTimeout: timeout,
+					followRedirects,
+					operationTimeout,
+					responseTimeout,
 					contentLengthLimit,
 					contentLengthRequired,
 					userAgent,

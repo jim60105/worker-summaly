@@ -3,6 +3,7 @@ import * as cheerio from 'cheerio';
 import type { default as Summary, Player } from '@/summary.js';
 import { clip } from '@/utils/clip.js';
 import { cleanupTitle } from '@/utils/cleanup-title.js';
+import { resolveUrl } from '@/utils/resolve-url.js';
 
 import { get, head, scraping } from '@/utils/fetch.js';
 
@@ -12,7 +13,7 @@ import { get, head, scraping } from '@/utils/fetch.js';
  *
  * Width should always be 100%.
  */
-async function getOEmbedPlayer($: cheerio.CheerioAPI, pageUrl: string): Promise<Player | null> {
+async function getOEmbedPlayer($: cheerio.CheerioAPI, pageUrl: string, opts?: GeneralScrapingOptions): Promise<Player | null> {
 	const href = $('link[type="application/json+oembed"]').attr('href');
 	if (!href) {
 		return null;
@@ -41,7 +42,7 @@ async function getOEmbedPlayer($: cheerio.CheerioAPI, pageUrl: string): Promise<
 		oEmbedUrl: oEmbedUrl.href,
 	});
 
-	const oEmbed = await get(oEmbedUrl.href).catch((error) => {
+	const oEmbed = await get(oEmbedUrl.href, opts).catch((error) => {
 		console.warn({
 			event: 'oembed_fetch_error',
 			pageUrl,
@@ -81,7 +82,7 @@ async function getOEmbedPlayer($: cheerio.CheerioAPI, pageUrl: string): Promise<
 		return null;
 	}
 
-	if (!body.html.startsWith('<iframe ') || !body.html.endsWith('</iframe>')) {
+	if (typeof body.html !== 'string' || !body.html.startsWith('<iframe ') || !body.html.endsWith('</iframe>')) {
 		// It includes something else than an iframe
 		console.debug({
 			event: 'oembed_non_iframe_content',
@@ -214,7 +215,7 @@ export async function general(_url: URL | string, opts?: GeneralScrapingOptions)
 		contentLengthRequired: opts?.contentLengthRequired,
 	});
 
-	return await parseGeneral(url, res);
+	return await parseGeneral(url, res, opts);
 }
 
 function headerEqualValueContains(search: string, headerValue: string | null | undefined) {
@@ -225,7 +226,7 @@ function headerEqualValueContains(search: string, headerValue: string | null | u
 	return headerValue.toLowerCase() === search.toLowerCase();
 }
 
-export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<typeof scraping>>): Promise<Summary | null> {
+export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<typeof scraping>>, opts?: GeneralScrapingOptions): Promise<Summary | null> {
 	const url = typeof _url === 'string' ? new URL(_url) : _url;
 	const $ = res.$;
 	const twitterCard =
@@ -242,7 +243,8 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 		$('meta[property="og:title"]').attr('content') ||
 		$('meta[name="twitter:title"]').attr('content') ||
 		$('meta[property="twitter:title"]').attr('content') ||
-		$('title').text();
+		// A <title> inside <svg> or <math> is a tooltip, not the page title
+		$('title').not('svg title, math title').first().text();
 
 	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
 	if (title === undefined || title === null) {
@@ -263,7 +265,12 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 		$('link[rel="apple-touch-icon"]').attr('href') ||
 		$('link[rel="apple-touch-icon image_src"]').attr('href');
 
-	image = image ? (new URL(image, url.href)).href : null;
+	image = image ? resolveUrl(image, url.href) : null;
+
+	const thumbnailStyle =
+		twitterCard === 'summary_large_image' ? 'summary_large_image' :
+		twitterCard === 'summary' ? 'summary' :
+		null;
 
 	const playerUrl =
 		(twitterCard !== 'summary_large_image' && $('meta[name="twitter:player"]').attr('content')) ||
@@ -324,9 +331,10 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 		$('meta[name=\'rating\']').attr('content')?.toUpperCase() === 'RTA-5042-1996-1400-1577-RTA';
 
 	const find = async (path: string) => {
-		const target = new URL(path, url.href);
+		const target = resolveUrl(path, url.href);
+		if (!target) return null;
 		try {
-			await head(target.href);
+			await head(target, opts);
 			return target;
 		} catch (error) {
 			console.debug({
@@ -345,7 +353,7 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 
 	const [icon, oEmbed] = await Promise.all([
 		getIcon(),
-		getOEmbedPlayer($, url.href),
+		getOEmbedPlayer($, url.href, opts),
 	]);
 
 	// Clean up the title
@@ -357,9 +365,10 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 
 	return {
 		title: title || null,
-		icon: icon?.href || null,
+		icon: icon || null,
 		description: description || null,
 		thumbnail: image || null,
+		thumbnailStyle,
 		player: oEmbed ?? {
 			url: playerUrl || null,
 			width: Number.isNaN(playerWidth) ? null : playerWidth,

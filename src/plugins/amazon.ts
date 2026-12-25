@@ -50,6 +50,7 @@ export async function summarize(url: URL): Promise<summary | null> {
 			icon: 'https://www.amazon.com/favicon.ico',
 			description: description ? description.trim() : null,
 			thumbnail: thumbnail ? thumbnail.trim() : null,
+			thumbnailStyle: null,
 			player: {
 				url: playerUrl || null,
 				width: playerWidth ? parseInt(playerWidth) : null,

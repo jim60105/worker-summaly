@@ -99,6 +99,7 @@ function buildSummary($: cheerio.CheerioAPI): Summary {
 		icon: icon || 'https://www.plurk.com/static/favicon.png',
 		description: description ? clip(description, 300) : null,
 		thumbnail,
+		thumbnailStyle: null,
 		sitename: 'Plurk',
 		player: { url: null, width: null, height: null, allow: [] },
 		sensitive: false,

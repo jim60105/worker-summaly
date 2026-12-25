@@ -79,6 +79,7 @@ function buildSummary(metadata: EHentaiApiResponse['gmetadata'][0]): Summary {
 		icon: 'https://e-hentai.org/favicon.ico',
 		description: clip(description, 300),
 		thumbnail: metadata.thumb,
+		thumbnailStyle: null,
 		sitename: 'E-Hentai',
 		player: { url: null, width: null, height: null, allow: [] },
 		sensitive: true, // E-Hentai content is always sensitive

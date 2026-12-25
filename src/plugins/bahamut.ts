@@ -74,6 +74,7 @@ function buildSummary($: cheerio.CheerioAPI): Summary {
 		icon: 'https://i2.bahamut.com.tw/favicon.ico',
 		description: ogDescription ? clip(ogDescription, 300) : null,
 		thumbnail: ogImage || null,
+		thumbnailStyle: null,
 		sitename: ogSitename || '巴哈姆特',
 		player: { url: null, width: null, height: null, allow: [] },
 		sensitive: isAdult,

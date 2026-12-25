@@ -89,7 +89,7 @@ Worker Summaly includes **20+ specialized plugins** for extracting metadata from
 ### Endpoint
 
 ```http
-GET /?url={target_url}&lang={language}&timeout={timeout}&contentLengthLimit={limit}&contentLengthRequired={boolean}&userAgent={agent}
+GET /?url={target_url}&lang={language}&followRedirects={boolean}&operationTimeout={timeout}&responseTimeout={timeout}&contentLengthLimit={limit}&contentLengthRequired={boolean}&userAgent={agent}
 ```
 
 ### Query Parameters
@@ -98,10 +98,21 @@ GET /?url={target_url}&lang={language}&timeout={timeout}&contentLengthLimit={lim
 |-----------|----------|----------|---------------------------------------------------|---------|
 | `url`     | string   | ✅       | The URL of the web page to summarize              | - |
 | `lang`    | string   | ❌       | Accept-Language header value (e.g., `en`, `ja`)   | - |
-| `timeout` | number   | ❌       | Operation timeout in milliseconds                 | 60000 (60s) |
+| `followRedirects` | boolean | ❌  | Whether to follow redirects                       | true |
+| `operationTimeout` | number | ❌  | Timeout of each request including its body, in milliseconds | 60000 (60s) |
+| `timeout` | number   | ❌       | Alias of `operationTimeout`                       | - |
+| `responseTimeout` | number | ❌   | Timeout until the response headers arrive, in milliseconds | - |
 | `contentLengthLimit` | number | ❌ | Maximum response size in bytes              | 10485760 (10MB) |
 | `contentLengthRequired` | boolean | ❌ | Require Content-Length header            | false |
-| `userAgent` | string | ❌       | Custom User-Agent header                        | iPad Safari UA |
+| `userAgent` | string | ❌       | Custom User-Agent header. Ignored while `SUMMALY_USER_AGENT` is set | iPad Safari UA |
+
+### Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `SUMMALY_USER_AGENT` | User-Agent for outgoing requests. It takes precedence over the `userAgent` query parameter, which Misskey always sends. Set to iPad Safari in `wrangler.jsonc`; remove it there to use the query parameter instead. |
+
+Some plugins send a fixed User-Agent, because their site or API needs a specific one.
 
 ### Example Request
 
@@ -112,7 +123,7 @@ curl "https://your-worker.workers.dev/?url=https://www.youtube.com/watch?v=dQw4w
 # With timeout and content length limit
 curl "https://your-worker.workers.dev/?url=https://example.com&timeout=5000&contentLengthLimit=1048576"
 
-# With custom user agent
+# With custom user agent (needs SUMMALY_USER_AGENT to be unset)
 curl "https://your-worker.workers.dev/?url=https://example.com&userAgent=MyBot/1.0"
 
 # Require Content-Length header
@@ -127,6 +138,7 @@ curl "https://your-worker.workers.dev/?url=https://example.com&contentLengthRequ
   icon: string | null;
   description: string | null;
   thumbnail: string | null;
+  thumbnailStyle: 'summary' | 'summary_large_image' | null;
   sitename: string | null;
   player: {
     url: string | null;
@@ -150,6 +162,7 @@ curl "https://your-worker.workers.dev/?url=https://example.com&contentLengthRequ
   "icon": "https://www.youtube.com/s/desktop/014dbbed/img/favicon_32x32.png",
   "description": null,
   "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+  "thumbnailStyle": "summary_large_image",
   "sitename": "YouTube",
   "player": {
     "url": "https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed",

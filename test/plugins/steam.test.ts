@@ -138,6 +138,7 @@ describe('Steam Plugin', () => {
 			expect(result?.icon).toBe('https://store.steampowered.com/favicon.ico');
 			expect(result?.description).toContain('mysterious invitation');
 			expect(result?.thumbnail).toBe('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/288160/header.jpg?t=1646758287');
+			expect(result?.thumbnailStyle).toBe('summary_large_image');
 			expect(result?.sitename).toBe('Steam');
 			expect(result?.sensitive).toBe(false);
 			expect(result?.player.url).toBeNull();

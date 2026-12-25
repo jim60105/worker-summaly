@@ -86,6 +86,7 @@ describe('Pixiv Plugin', () => {
 		expect(result?.description).toContain('收藏: 1500');
 		expect(result?.description).toContain('標籤: 風景, オリジナル, イラスト, 美麗, 自然');
 		expect(result?.thumbnail).toBe('https://pximg.cocomi.eu.org/img-master/img/2024/01/01/12/00/00/12345_p0_master1200.jpg');
+		expect(result?.thumbnailStyle).toBe('summary_large_image');
 		expect(result?.sitename).toBe('Pixiv');
 		expect(result?.player.url).toBeNull();
 		expect(result?.activityPub).toBeNull();

@@ -107,6 +107,12 @@ export const oembedFixtures = {
 		html: "<iframe src='https://example.com/'></iframe>",
 		width: 500,
 	},
+	'invalid/oembed-no-html.json': {
+		version: '1.0',
+		type: 'rich',
+		width: 500,
+		height: 500,
+	},
 	'invalid/oembed-no-version.json': {
 		type: 'rich',
 		html: "<iframe src='https://example.com/'></iframe>",

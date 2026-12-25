@@ -234,6 +234,7 @@ function buildVideoSummary(video: NonNullable<BilibiliVideoApiResponse['data']>)
 		icon: video.owner.face || 'https://www.bilibili.com/favicon.ico',
 		description: video.desc ? clip(video.desc, 300) : null,
 		thumbnail: video.pic || null,
+		thumbnailStyle: 'summary_large_image',
 		sitename: 'Bilibili',
 		player: {
 			url: `https://player.bilibili.com/player.html?bvid=${video.bvid}&autoplay=0`,
@@ -276,6 +277,7 @@ function buildDynamicSummary(item: NonNullable<BilibiliDynamicResponse['data']>[
 		icon: author.face || 'https://www.bilibili.com/favicon.ico',
 		description: description ? clip(description, 300) : null,
 		thumbnail,
+		thumbnailStyle: 'summary_large_image',
 		sitename: 'Bilibili',
 		player: { url: null, width: null, height: null, allow: [] },
 		sensitive: false,
