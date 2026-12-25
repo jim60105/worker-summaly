@@ -7,6 +7,9 @@ export const name = 'bahamut';
 
 export function test(url: URL): boolean {
 	const hostname = url.hostname;
+	if (hostname === 'home.gamer.com.tw') {
+		return /^\/(artwork|creationDetail)\.php$/.test(url.pathname) && url.searchParams.has('sn');
+	}
 	if (hostname !== 'forum.gamer.com.tw' && hostname !== 'm.gamer.com.tw') {
 		return false;
 	}
@@ -22,9 +25,9 @@ export async function summarize(url: URL, opts?: GeneralScrapingOptions): Promis
 	try {
 		// Normalize to desktop version URL
 		const normalizedUrl = new URL(url.href);
-		normalizedUrl.hostname = 'forum.gamer.com.tw';
 		// For mobile URLs, also normalize the path
 		if (url.hostname === 'm.gamer.com.tw') {
+			normalizedUrl.hostname = 'forum.gamer.com.tw';
 			normalizedUrl.pathname = url.pathname.replace('/forum/', '/');
 		}
 

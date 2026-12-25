@@ -18,6 +18,7 @@ describe('TikTok Plugin', () => {
 		test('should match standard video URL', async () => {
 			const { test: testUrl } = await import('@/plugins/tiktok.js');
 			expect(testUrl(new URL('https://www.tiktok.com/@username/video/1234567890'))).toBe(true);
+			expect(testUrl(new URL('https://www.tiktok.com/@username/photo/1234567890'))).toBe(true);
 			expect(testUrl(new URL('https://tiktok.com/@user.name-123/video/9876543210'))).toBe(true);
 		});
 

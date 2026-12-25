@@ -352,4 +352,23 @@ describe('Bluesky Plugin', () => {
 		expect(result?.description!.length).toBeLessThanOrEqual(303); // 300 + '...'
 		expect(result?.description!.endsWith('...')).toBe(true);
 	});
+
+	test('Official API - video post uses the video thumbnail', async () => {
+		const { summarize } = await import('@/plugins/bluesky.js');
+		setupMockStatusResponse('https://bskx.app/profile/user.bsky.social/post/abc123/json', 500);
+		setupMockJsonResponse('https://bsky.social/xrpc/com.atproto.identity.resolveHandle?handle=user.bsky.social', { did: 'did:plc:abc' });
+		setupMockJsonResponse('https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri=at://did:plc:abc/app.bsky.feed.post/abc123', {
+			thread: {
+				post: {
+					author: { displayName: 'User' },
+					record: { text: 'Video' },
+					embed: { $type: 'app.bsky.embed.video#view', thumbnail: 'https://video.bsky.app/thumbnail.jpg' },
+				},
+			},
+		});
+
+		const result = await summarize(new URL('https://bsky.app/profile/user.bsky.social/post/abc123'));
+
+		expect(result?.thumbnail).toBe('https://video.bsky.app/thumbnail.jpg');
+	});
 });

@@ -88,4 +88,16 @@ describe('Bahamut Plugin', () => {
 		expect(result?.title).toBe('【討論】R-18 討論串 @某板 哈啦板 - 巴哈姆特');
 		expect(result?.sensitive).toBe(true);
 	});
+
+	test('Bahamut home artworks are matched and read from their own host', async () => {
+		const { test: testUrl, summarize } = await import('@/plugins/bahamut.js');
+		const url = new URL('https://home.gamer.com.tw/artwork.php?sn=5800001');
+		expect(testUrl(url)).toBe(true);
+		expect(testUrl(new URL('https://home.gamer.com.tw/creationDetail.php?sn=5800001'))).toBe(true);
+		expect(testUrl(new URL('https://home.gamer.com.tw/homeindex.php?owner=someone'))).toBe(false);
+
+		setupMockResponse(url.href, '<meta property="og:title" content="作品 - 某人的創作 - 巴哈姆特">');
+
+		expect((await summarize(url))?.title).toBe('作品 - 某人的創作 - 巴哈姆特');
+	});
 });
