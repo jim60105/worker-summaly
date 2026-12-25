@@ -13,7 +13,7 @@ import { get, head, scraping } from '@/utils/fetch.js';
  *
  * Width should always be 100%.
  */
-async function getOEmbedPlayer($: cheerio.CheerioAPI, pageUrl: string): Promise<Player | null> {
+async function getOEmbedPlayer($: cheerio.CheerioAPI, pageUrl: string, opts?: GeneralScrapingOptions): Promise<Player | null> {
 	const href = $('link[type="application/json+oembed"]').attr('href');
 	if (!href) {
 		return null;
@@ -42,7 +42,7 @@ async function getOEmbedPlayer($: cheerio.CheerioAPI, pageUrl: string): Promise<
 		oEmbedUrl: oEmbedUrl.href,
 	});
 
-	const oEmbed = await get(oEmbedUrl.href).catch((error) => {
+	const oEmbed = await get(oEmbedUrl.href, opts).catch((error) => {
 		console.warn({
 			event: 'oembed_fetch_error',
 			pageUrl,
@@ -215,7 +215,7 @@ export async function general(_url: URL | string, opts?: GeneralScrapingOptions)
 		contentLengthRequired: opts?.contentLengthRequired,
 	});
 
-	return await parseGeneral(url, res);
+	return await parseGeneral(url, res, opts);
 }
 
 function headerEqualValueContains(search: string, headerValue: string | null | undefined) {
@@ -226,7 +226,7 @@ function headerEqualValueContains(search: string, headerValue: string | null | u
 	return headerValue.toLowerCase() === search.toLowerCase();
 }
 
-export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<typeof scraping>>): Promise<Summary | null> {
+export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<typeof scraping>>, opts?: GeneralScrapingOptions): Promise<Summary | null> {
 	const url = typeof _url === 'string' ? new URL(_url) : _url;
 	const $ = res.$;
 	const twitterCard =
@@ -334,7 +334,7 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 		const target = resolveUrl(path, url.href);
 		if (!target) return null;
 		try {
-			await head(target);
+			await head(target, opts);
 			return target;
 		} catch (error) {
 			console.debug({
@@ -353,7 +353,7 @@ export async function parseGeneral(_url: URL | string, res: Awaited<ReturnType<t
 
 	const [icon, oEmbed] = await Promise.all([
 		getIcon(),
-		getOEmbedPlayer($, url.href),
+		getOEmbedPlayer($, url.href, opts),
 	]);
 
 	// Clean up the title

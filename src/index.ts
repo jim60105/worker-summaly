@@ -35,13 +35,13 @@ export type SummalyOptions = {
 
 	/**
 	 * Response timeout.
-	 * Set timeouts for each phase, such as host name resolution and socket communication.
+	 * Set the timeout until the response headers arrive.
 	 */
 	responseTimeout?: number;
 
 	/**
 	 * Operation timeout.
-	 * Set the timeout from the start to the end of the request.
+	 * Set the timeout from the start of a request to the end of its body. 0 disables it.
 	 */
 	operationTimeout?: number;
 
@@ -98,7 +98,7 @@ export const summaly = async (url: string, options?: SummalyOptions): Promise<Su
 	let actualUrl = url;
 	if (opts.followRedirects) {
 		try {
-			const response = await head(url);
+			const response = await head(url, opts);
 			actualUrl = response.url;
 			if (actualUrl !== url) {
 				console.debug({

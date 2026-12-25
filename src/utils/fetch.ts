@@ -16,6 +16,7 @@ export type FetchOptions = {
 	method: 'GET' | 'POST' | 'HEAD';
 	body?: string;
 	headers: Record<string, string | undefined>;
+	followRedirects?: boolean;
 	typeFilter?: RegExp;
 	responseTimeout?: number;
 	operationTimeout?: number;
@@ -23,17 +24,111 @@ export type FetchOptions = {
 	contentLengthRequired?: boolean;
 };
 
+type Timeout = {
+	signal: AbortSignal;
+	clear: () => void;
+};
+
 /**
- * Make an HTTP request using native fetch API
+ * Start a timeout. 0 means no timeout.
+ */
+function startTimeout(ms: number): Timeout {
+	const controller = new AbortController();
+	const timeoutId = ms > 0
+		? setTimeout(() => controller.abort(new Error(`Request timeout after ${ms}ms`)), ms)
+		: undefined;
+
+	return {
+		signal: controller.signal,
+		clear: () => clearTimeout(timeoutId),
+	};
+}
+
+/**
+ * Run a whole operation (request and body) under the operation timeout
+ */
+async function withOperationTimeout<T>(args: FetchOptions, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+	const operation = startTimeout(args.operationTimeout ?? DEFAULT_OPERATION_TIMEOUT);
+	try {
+		return await run(operation.signal);
+	} finally {
+		operation.clear();
+	}
+}
+
+/**
+ * Make an HTTP request using native fetch API.
+ * The timeouts only cover the response headers; use getBody() when the body is needed as well.
  */
 export async function getResponse(args: FetchOptions): Promise<Response> {
-	// Use responseTimeout if provided, otherwise fall back to operationTimeout
-	// Note: Unlike got, fetch doesn't have separate timeouts for different phases
-	const timeout = args.responseTimeout ?? args.operationTimeout ?? DEFAULT_OPERATION_TIMEOUT;
+	return await withOperationTimeout(args, signal => sendRequest(args, signal));
+}
 
-	// Use setTimeout with AbortController for timeout handling
-	const controller = new AbortController();
-	const timeoutId = setTimeout(() => controller.abort(), timeout);
+/**
+ * Make an HTTP request and read its body, both within the operation timeout and the size limit
+ */
+async function getBody(args: FetchOptions): Promise<{ response: Response; body: Uint8Array }> {
+	return await withOperationTimeout(args, async (signal) => {
+		const response = await sendRequest(args, signal);
+		const body = await readBody(args, response, signal);
+		return { response, body };
+	});
+}
+
+async function readBody(args: FetchOptions, response: Response, signal: AbortSignal): Promise<Uint8Array> {
+	if (!response.body) return new Uint8Array();
+
+	const maxSize = args.contentLengthLimit ?? DEFAULT_MAX_RESPONSE_SIZE;
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+
+	// Canceling the reader settles a pending read()
+	const cancel = () => {
+		reader.cancel().catch(() => {});
+	};
+	signal.addEventListener('abort', cancel);
+
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			signal.throwIfAborted();
+			if (done) break;
+
+			size += value.byteLength;
+			if (size > maxSize) {
+				cancel();
+				throw new Error(`maxSize exceeded (${size} > ${maxSize}) on response`);
+			}
+			chunks.push(value);
+		}
+	} catch (e) {
+		// The Workers runtime rejects a canceled read() with an error of its own
+		const error = signal.aborted ? signal.reason : e;
+		console.error({
+			event: 'http_body_error',
+			url: args.url,
+			method: args.method,
+			receivedBytes: size,
+			error: error instanceof Error ? error.message : String(error),
+		});
+		throw error;
+	} finally {
+		signal.removeEventListener('abort', cancel);
+	}
+
+	const body = new Uint8Array(size);
+	let offset = 0;
+	for (const chunk of chunks) {
+		body.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return body;
+}
+
+async function sendRequest(args: FetchOptions, operationSignal: AbortSignal): Promise<Response> {
+	const responseTimeout = startTimeout(args.responseTimeout ?? 0);
+	const signal = AbortSignal.any([operationSignal, responseTimeout.signal]);
 
 	try {
 		// Filter out undefined headers
@@ -48,18 +143,18 @@ export async function getResponse(args: FetchOptions): Promise<Response> {
 			event: 'http_request_start',
 			url: args.url,
 			method: args.method,
-			timeoutMs: timeout,
+			responseTimeoutMs: args.responseTimeout,
+			operationTimeoutMs: args.operationTimeout ?? DEFAULT_OPERATION_TIMEOUT,
 		});
 
 		const response = await fetch(args.url, {
 			method: args.method,
 			headers,
 			body: args.body,
-			signal: controller.signal,
-			redirect: 'follow',
+			signal,
+			// An unfollowed redirect is rejected by the status check below
+			redirect: args.followRedirects === false ? 'manual' : 'follow',
 		});
-
-		clearTimeout(timeoutId);
 
 		// Check HTTP status code
 		if (!response.ok) {
@@ -125,16 +220,14 @@ export async function getResponse(args: FetchOptions): Promise<Response> {
 
 		return response;
 	} catch (error) {
-		clearTimeout(timeoutId);
-
-		if (error instanceof Error && error.name === 'AbortError') {
+		if (signal.aborted) {
 			console.error({
 				event: 'http_request_timeout',
 				url: args.url,
 				method: args.method,
-				timeoutMs: timeout,
+				error: signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
 			});
-			throw new Error(`Request timeout after ${timeout}ms`);
+			throw signal.reason;
 		}
 
 		// Don't double-log errors we already logged
@@ -148,6 +241,8 @@ export async function getResponse(args: FetchOptions): Promise<Response> {
 		}
 
 		throw error;
+	} finally {
+		responseTimeout.clear();
 	}
 }
 
@@ -155,37 +250,7 @@ export async function getResponse(args: FetchOptions): Promise<Response> {
  * Fetch and parse HTML content
  */
 export async function scraping(url: string, opts?: GeneralScrapingOptions) {
-	const response = await getResponse({
-		url,
-		method: 'GET',
-		headers: {
-			'accept': 'text/html,application/xhtml+xml',
-			'user-agent': opts?.userAgent ?? DEFAULT_BOT_UA,
-			'accept-language': opts?.lang ?? undefined,
-		},
-		typeFilter: /^(text\/html|application\/xhtml\+xml)/,
-		responseTimeout: opts?.responseTimeout,
-		operationTimeout: opts?.operationTimeout,
-		contentLengthLimit: opts?.contentLengthLimit,
-		contentLengthRequired: opts?.contentLengthRequired,
-	});
-
-	// Get ArrayBuffer and convert to Uint8Array
-	const arrayBuffer = await response.arrayBuffer();
-	const rawBody = new Uint8Array(arrayBuffer);
-
-	// Check actual received size
-	const maxSize = opts?.contentLengthLimit ?? DEFAULT_MAX_RESPONSE_SIZE;
-	if (rawBody.length > maxSize) {
-		console.error({
-			event: 'scraping_body_size_exceeded',
-			url,
-			bodySize: rawBody.length,
-			maxSize,
-		});
-		throw new Error(`maxSize exceeded (${rawBody.length} > ${maxSize}) on response`);
-	}
-
+	const { response, body: rawBody } = await getBody({ ...getFetchOptions(url, opts), method: 'GET' });
 	const { text: body, encoding } = decodeHtml(rawBody, response.headers.get('content-type'));
 	const $ = cheerio.load(body);
 
@@ -204,32 +269,44 @@ export async function scraping(url: string, opts?: GeneralScrapingOptions) {
 }
 
 /**
+ * Options of the page request that also apply to its related requests, such as oEmbed and the favicon
+ */
+export type SubRequestOptions = Pick<GeneralScrapingOptions, 'userAgent' | 'responseTimeout' | 'operationTimeout' | 'contentLengthLimit'>;
+
+/**
  * Simple GET request returning text
  */
-export async function get(url: string): Promise<string> {
-	const response = await getResponse({
+export async function get(url: string, opts?: SubRequestOptions): Promise<string> {
+	const { body } = await getBody({
 		url,
 		method: 'GET',
 		headers: {
 			'accept': '*/*',
-			'user-agent': DEFAULT_BOT_UA,
+			'user-agent': opts?.userAgent ?? DEFAULT_BOT_UA,
 		},
+		responseTimeout: opts?.responseTimeout,
+		operationTimeout: opts?.operationTimeout,
+		contentLengthLimit: opts?.contentLengthLimit,
 	});
 
-	return await response.text();
+	return new TextDecoder().decode(body);
 }
 
 /**
  * HEAD request to get headers
  */
-export async function head(url: string): Promise<Response> {
+export async function head(url: string, opts?: SubRequestOptions): Promise<Response> {
 	return await getResponse({
 		url,
 		method: 'HEAD',
 		headers: {
 			'accept': '*/*',
-			'user-agent': DEFAULT_BOT_UA,
+			'user-agent': opts?.userAgent ?? DEFAULT_BOT_UA,
 		},
+		responseTimeout: opts?.responseTimeout,
+		operationTimeout: opts?.operationTimeout,
+		// There is no body to limit
+		contentLengthLimit: Number.POSITIVE_INFINITY,
 	});
 }
 
@@ -244,6 +321,7 @@ export function getFetchOptions(url: string, opts?: GeneralScrapingOptions): Omi
 			'user-agent': opts?.userAgent ?? DEFAULT_BOT_UA,
 			'accept-language': opts?.lang ?? undefined,
 		},
+		followRedirects: opts?.followRedirects,
 		typeFilter: /^(text\/html|application\/xhtml\+xml)/,
 		responseTimeout: opts?.responseTimeout,
 		operationTimeout: opts?.operationTimeout,

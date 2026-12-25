@@ -494,6 +494,27 @@ describe('UserAgent', () => {
 	});
 });
 
+describe('related requests', () => {
+	test('the redirect check, oEmbed and favicon requests use the given userAgent', async () => {
+		const requests: Record<string, string | null> = {};
+		global.fetch = (async (url: string, init: RequestInit) => {
+			requests[`${init.method} ${url}`] = new Headers(init.headers).get('user-agent');
+			const response = new Response(init.method === 'HEAD' ? null : getHtmlFixture('oembed.html'), { headers: { 'content-type': 'text/html' } });
+			Object.defineProperty(response, 'url', { value: url });
+			return response;
+		}) as typeof fetch;
+
+		await summaly(host + '/', { userAgent: 'test-ua' });
+
+		expect(requests).toEqual({
+			[`HEAD ${host}/`]: 'test-ua',
+			[`GET ${host}/`]: 'test-ua',
+			[`HEAD ${host}/favicon.ico`]: 'test-ua',
+			[`GET ${host}/oembed.json`]: 'test-ua',
+		});
+	});
+});
+
 describe('malformed pages', () => {
 	const summarizeHead = async (headContent: string, body = '') => {
 		setupMockResponse(host + '/', `<!doctype html><html><head><title>Page</title>${headContent}</head><body>${body}</body></html>`);
